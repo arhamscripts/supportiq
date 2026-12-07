@@ -6,57 +6,44 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Fragment } from 'react/jsx-runtime';
 
-interface BreadcrumbSegment {
+export interface BreadcrumbSegment {
     title: string;
-    url?: string;
+    href?: string;
 }
 
-export function AppBreadcrumb() {
+/**
+ * Uses the page's own breadcrumbs when given; otherwise derives them from the URL.
+ */
+export function AppBreadcrumb({ items }: { items?: BreadcrumbSegment[] }) {
     const { url } = usePage();
 
-    // Remove query parameters and trailing slash
-    const pathWithoutQuery = url.split('?')[0];
-    const currentPath = pathWithoutQuery.endsWith('/')
-        ? pathWithoutQuery.slice(0, -1)
-        : pathWithoutQuery;
-    const segments = currentPath.split('/').filter(Boolean);
-
-    // Generate breadcrumb segments
-    const breadcrumbSegments: BreadcrumbSegment[] = segments.map(
-        (segment, index) => {
-            const path = `/${segments.slice(0, index + 1).join('/')}`;
-            return {
-                title:
-                    segment.charAt(0).toUpperCase() +
-                    segment.slice(1).replace(/-/g, ' '),
-                url: path,
-            };
-        },
-    );
-
-    if (breadcrumbSegments.length === 0) {
-        breadcrumbSegments.push({ title: 'Dashboard' });
-    }
+    const segments = items ?? fromUrl(url);
 
     return (
         <Breadcrumb>
             <BreadcrumbList>
-                {breadcrumbSegments.map((segment, index) => (
+                {segments.map((segment, index) => (
                     <Fragment key={index}>
-                        {index < breadcrumbSegments.length - 1 ? (
+                        {index < segments.length - 1 ? (
                             <>
                                 <BreadcrumbItem className="hidden md:block">
-                                    <BreadcrumbLink>
-                                        {segment.title}
-                                    </BreadcrumbLink>
+                                    {segment.href ? (
+                                        <BreadcrumbLink asChild>
+                                            <Link href={segment.href}>
+                                                {segment.title}
+                                            </Link>
+                                        </BreadcrumbLink>
+                                    ) : (
+                                        <span>{segment.title}</span>
+                                    )}
                                 </BreadcrumbItem>
                                 <BreadcrumbSeparator className="hidden md:block" />
                             </>
                         ) : (
-                            <BreadcrumbItem className="hidden md:block">
+                            <BreadcrumbItem>
                                 <BreadcrumbPage>{segment.title}</BreadcrumbPage>
                             </BreadcrumbItem>
                         )}
@@ -65,4 +52,15 @@ export function AppBreadcrumb() {
             </BreadcrumbList>
         </Breadcrumb>
     );
+}
+
+function fromUrl(url: string): BreadcrumbSegment[] {
+    const path = url.split('?')[0].replace(/\/$/, '');
+    const parts = path.split('/').filter(Boolean);
+
+    if (parts.length === 0) return [{ title: 'Dashboard' }];
+
+    return parts.map((part) => ({
+        title: part.charAt(0).toUpperCase() + part.slice(1).replace(/-/g, ' '),
+    }));
 }

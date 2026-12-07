@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Resources\TicketResource;
+use App\Services\TicketService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,12 +15,20 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): Response|RedirectResponse
+    public function __invoke(Request $request, TicketService $tickets): Response|RedirectResponse
     {
-        return match ($request->user()->role) {
-            Role::Agent => redirect()->route('agent.dashboard'),
-            Role::Admin => redirect()->route('admin.analytics'),
-            Role::Customer => Inertia::render('Dashboard'),
-        };
+        $user = $request->user();
+
+        if ($user->role !== Role::Customer) {
+            return redirect()->route($user->role === Role::Agent ? 'agent.dashboard' : 'admin.analytics');
+        }
+
+        // PRD §10 page 3: open-ticket counts and recent activity.
+        $dashboard = $tickets->customerDashboard($user);
+
+        return Inertia::render('Dashboard', [
+            'counts' => $dashboard['counts'],
+            'recent' => TicketResource::collection($dashboard['recent']),
+        ]);
     }
 }

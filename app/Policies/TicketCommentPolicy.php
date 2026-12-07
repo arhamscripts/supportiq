@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
@@ -24,12 +25,17 @@ class TicketCommentPolicy
     }
 
     /**
-     * Public reply: ticket owner or staff. Internal note: staff only.
+     * Public reply: ticket owner or staff, and not on a closed ticket
+     * (reopen it first). Internal note: staff only.
      */
     public function create(User $user, Ticket $ticket, bool $internal = false): bool
     {
         if ($internal) {
             return $user->isStaff();
+        }
+
+        if ($ticket->status === TicketStatus::Closed) {
+            return false;
         }
 
         return $user->isStaff() || $ticket->customer_id === $user->id;

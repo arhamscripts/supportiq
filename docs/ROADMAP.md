@@ -7,8 +7,8 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 | --- | --- | --- | --- |
 | 0. Foundation | Toolchain, starter imported, baseline fixed and green | §12 | Done |
 | 1. Roles and domain schema | `Role`, `TicketStatus`, `TicketPriority` enums; `role` middleware; migrations, models, relationships, scopes, factories and seeders for all PRD §9 tables; repository interfaces + service provider; policies for the §11 matrix; role-based sidebar; GitHub Actions CI | FR-02, FR-03, §9, NFR-13 | Done |
-| 2. Customer tickets | `TicketService`, `CommentService`, FormRequests, SIQ references, attachments on a private disk; My tickets, New ticket, Ticket detail; reply, close, reopen | FR-10–14, NFR-04, T-01–T-03 | Next |
-| 3. Agent desk and admin | Ticket queue (filters, search, pagination, eager loading), ticket workspace, assign/status/priority, internal notes, activity log observer, notifications + bell, user management, categories | FR-04, FR-20–23, FR-60–62, T-12, T-13 | |
+| 2. Customer tickets | `TicketService`, `CommentService`, FormRequests, SIQ references, attachments on a private disk; My tickets, New ticket, Ticket detail; reply, close, reopen | FR-10–14, NFR-04, T-01–T-03 | Done |
+| 3. Agent desk and admin | Ticket queue (filters, search, pagination, eager loading), ticket workspace, assign/status/priority, internal notes, activity log observer, notifications + bell, user management, categories | FR-04, FR-20–23, FR-60–62, T-12, T-13 | Next |
 | 4. Knowledge base + PostgreSQL | Switch to PostgreSQL 16 + pgvector; KB CRUD, publish/archive, help centre, full-text search; add `kb_articles.embedding vector(1024)` + HNSW and GIN indexes; pgvector service in CI | FR-50–51, NFR-07 | |
 | 5. AI foundation and triage | `LlmClient`, `PromptBuilder`, `ai_usage_logs`, `TriageService`, `TriageTicketJob`, triage card (Accept/Edit), `AI_ENABLED` switch | FR-30–32, FR-45, NFR-11, T-04–T-07, T-11 | |
 | 6. Reply agent and semantic search | Tools, bounded `ReplyAgent` loop, draft panel (approve/discard/regenerate), embeddings, hybrid KB search, rate limiting | FR-40–44, FR-52–53, §6.4, T-08–T-10, T-17–T-19 | |
@@ -45,8 +45,27 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 - **Repositories**: Ticket, Category and User interfaces + Eloquent implementations, bound in `RepositoryServiceProvider`. Phase 2 adds services on top.
 - **Tests**: 81 tests. They cover role middleware for every route, the whole §11 matrix, model relations/scopes/cascades, repositories and seeders.
 
+## Phase 2 notes (done 8 Dec 2026)
+
+- **Layering** (PRD §8.2): controllers call `TicketService`, `CommentService` and `AttachmentService`; only services touch repositories. The ticket is the aggregate root, so `TicketRepository` also writes its comments and attachments.
+- **Ticket rules**:
+  - A customer reply on a `waiting_on_customer` or `resolved` ticket sets it back to `open` and clears `resolved_at`.
+  - The first public staff reply sets `first_response_at` (for FR-71).
+  - Closing sets `closed_at`, and `resolved_at` if it was empty. Reopening sets `open` and clears both.
+  - A closed ticket takes no public replies until it is reopened (`TicketCommentPolicy`).
+- **Attachments** (FR-10, NFR-04):
+  - Files are stored on the private `local` disk under `attachments/{ticket_id}/` with random names, and served only through `attachments.show` behind `AttachmentPolicy`. Files on internal notes are staff-only.
+  - Downloads send `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+  - `AppRulesAllowedAttachment` checks the extension and that the sniffed contents match it (`config/supportiq.php` `attachments.types`).
+  - `.txt` accepts any plain text, including logs that sniff as CSV or JSON. Laravel's `mimes:txt` rejected those; the browser check caught it.
+  - If saving fails part-way, the transaction rolls back and every file already written is deleted.
+- **Privacy**: internal notes are never loaded for customers, and `is_ai_assisted` is only sent to staff (T-02).
+- **Events**: `TicketCreated` and `CommentPosted` dispatch after commit. They have no listeners yet; Phase 3 (notifications) and Phase 5 (triage) attach them.
+- **UI**: customer dashboard (status counts and recent tickets), My tickets (paginated table), New ticket (drag-and-drop files, upload progress), and Ticket detail (thread, reply, close with confirmation, reopen). Flash messages show as toasts, and pages pass breadcrumbs to the layout.
+- **Tests**: 137 tests, coverage 99.2%. They cover T-01 (403 on another customer's ticket), T-02 (no internal notes in props), T-03 (validation), status transitions, downloads, rollback and the N+1 guard on the ticket list.
+
 ## Open items
 
 - **PostgreSQL + pgvector**: Docker Desktop is installed (8 Dec 2026), so the pgvector/pgvector:pg16 container can be used. Planned for Phase 4.
-- **Coverage**: 99.4% (94 tests), measured in a php:8.4-cli + PCOV container to match CI. The first Phase 1 CI run failed at 65.1%: the starter had dead code (SessionController, LoginRequest, ProfileUpdateRequest, Session model, unused SecurityController update/destroy), and it is now removed.
+- **Coverage**: 99.2% (137 tests) after Phase 2, measured in a php:8.4-cli + PCOV container to match CI. The first Phase 1 CI run failed at 65.1%: the starter had dead code (SessionController, LoginRequest, ProfileUpdateRequest, Session model, unused SecurityController update/destroy), and it is now removed.
 - **PRD §12.4 checklist**: confirm the starter's licence with its author and that the instructor accepts an open-source base.

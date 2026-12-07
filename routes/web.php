@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\SecurityController;
+use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\Customer\TicketCommentController;
+use App\Http\Controllers\Customer\TicketController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -35,10 +38,18 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
 
     Route::inertia('/notifications', 'Placeholder', $placeholder('Notifications', 3))->name('notifications.index');
 
-    // Customer
-    Route::middleware('role:customer')->group(function () use ($placeholder) {
-        Route::inertia('/tickets', 'Placeholder', $placeholder('My tickets', 2))->name('tickets.index');
-        Route::inertia('/tickets/create', 'Placeholder', $placeholder('New ticket', 2))->name('tickets.create');
+    // Attachment downloads for every role; AttachmentPolicy decides (NFR-04).
+    Route::get('/attachments/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
+
+    // Customer (FR-10–14)
+    Route::middleware('role:customer')->prefix('tickets')->name('tickets.')->controller(TicketController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{ticket}', 'show')->name('show');
+        Route::post('/{ticket}/close', 'close')->name('close');
+        Route::post('/{ticket}/reopen', 'reopen')->name('reopen');
+        Route::post('/{ticket}/comments', [TicketCommentController::class, 'store'])->name('comments.store');
     });
 
     // Agent desk
