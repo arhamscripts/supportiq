@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Resources\NotificationResource;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
 
@@ -35,6 +38,14 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // FR-61: the bell's unread count on every page. The preview list is
+            // optional: only loaded when the bell asks for it (partial reload).
+            'notifications' => fn () => $request->user() ? [
+                'unread' => app(NotificationService::class)->unreadCount($request->user()),
+            ] : null,
+            'notificationsPreview' => Inertia::optional(fn () => $request->user()
+                ? NotificationResource::collection(app(NotificationService::class)->recent($request->user()))
+                : []),
             // One-off success/error messages, shown as toasts (NFR-10).
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),

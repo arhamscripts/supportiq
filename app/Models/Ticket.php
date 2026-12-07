@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Enums\AiSuggestionType;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
+use App\Observers\TicketObserver;
 use Database\Factories\TicketFactory;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $resolved_at
  * @property Carbon|null $closed_at
  */
+#[ObservedBy(TicketObserver::class)]
 class Ticket extends Model
 {
     /** @use HasFactory<TicketFactory> */
@@ -191,6 +194,20 @@ class Ticket extends Model
     public function scopeForCustomer(Builder $query, User|int $user): void
     {
         $query->where('customer_id', $user instanceof User ? $user->id : $user);
+    }
+
+    /**
+     * Most urgent first. Priorities are strings, so the order is spelled out.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeOrderByPriority(Builder $query, string $direction = 'desc'): void
+    {
+        $cases = collect(TicketPriority::cases())
+            ->map(fn (TicketPriority $priority, int $rank) => "WHEN '{$priority->value}' THEN {$rank}")
+            ->implode(' ');
+
+        $query->orderByRaw("CASE priority {$cases} END ".($direction === 'asc' ? 'asc' : 'desc'));
     }
 
     /**

@@ -129,8 +129,9 @@ class DemoSeeder extends Seeder
             'ticket_id' => $ticket->id,
             'user_id' => $agent->id,
             'action' => 'assigned',
-            'old_values' => ['assigned_to' => null],
-            'new_values' => ['assigned_to' => $agent->id],
+            // Same shape as App\Services\ActivityLogger writes.
+            'old_values' => ['assigned_to' => null, 'name' => null],
+            'new_values' => ['assigned_to' => $agent->id, 'name' => $agent->name],
             'created_at' => $createdAt->copy()->addMinutes(2),
         ]);
 

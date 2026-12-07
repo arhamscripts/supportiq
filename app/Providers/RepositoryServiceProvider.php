@@ -2,10 +2,14 @@
 
 namespace App\Providers;
 
+use App\Repositories\Contracts\ActivityLogRepositoryInterface;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
+use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Repositories\Contracts\TicketRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
+use App\Repositories\Eloquent\EloquentActivityLogRepository;
 use App\Repositories\Eloquent\EloquentCategoryRepository;
+use App\Repositories\Eloquent\EloquentNotificationRepository;
 use App\Repositories\Eloquent\EloquentTicketRepository;
 use App\Repositories\Eloquent\EloquentUserRepository;
 use Illuminate\Support\ServiceProvider;
@@ -23,5 +27,7 @@ class RepositoryServiceProvider extends ServiceProvider
         TicketRepositoryInterface::class => EloquentTicketRepository::class,
         CategoryRepositoryInterface::class => EloquentCategoryRepository::class,
         UserRepositoryInterface::class => EloquentUserRepository::class,
+        ActivityLogRepositoryInterface::class => EloquentActivityLogRepository::class,
+        NotificationRepositoryInterface::class => EloquentNotificationRepository::class,
     ];
 }

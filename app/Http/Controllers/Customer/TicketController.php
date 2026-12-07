@@ -71,20 +71,20 @@ class TicketController extends Controller
         ]);
     }
 
-    public function close(Ticket $ticket): RedirectResponse
+    public function close(Request $request, Ticket $ticket): RedirectResponse
     {
         $this->authorize('close', $ticket);
 
-        $this->tickets->close($ticket);
+        $this->tickets->close($ticket, $request->user());
 
         return back()->with('success', 'Ticket closed.');
     }
 
-    public function reopen(Ticket $ticket): RedirectResponse
+    public function reopen(Request $request, Ticket $ticket): RedirectResponse
     {
         $this->authorize('reopen', $ticket);
 
-        $this->tickets->reopen($ticket);
+        $this->tickets->reopen($ticket, $request->user());
 
         return back()->with('success', 'Ticket reopened.');
     }

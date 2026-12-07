@@ -2,8 +2,12 @@
 
 namespace App\Enums;
 
+use App\Enums\Concerns\HasOptions;
+
 enum TicketStatus: string
 {
+    use HasOptions;
+
     case Open = 'open';
     case InProgress = 'in_progress';
     case WaitingOnCustomer = 'waiting_on_customer';

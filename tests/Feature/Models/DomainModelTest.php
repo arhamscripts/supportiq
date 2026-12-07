@@ -97,7 +97,7 @@ test('relationships resolve across the schema', function () {
         ->and($draft->sources->first()->is($article))->toBeTrue()
         ->and($article->suggestions->first()->is($draft))->toBeTrue()
         ->and($draft->usageLogs->first()->is($log))->toBeTrue()
-        ->and($ticket->activities)->toHaveCount(1)
+        ->and($ticket->activities)->toHaveCount(2) // "created" (TicketObserver) + the one above
         ->and($ticket->aiSuggestions)->toHaveCount(1);
 });
 

@@ -26,6 +26,12 @@ class TicketResource extends JsonResource
             'description' => $this->when($this->relationLoaded('comments'), $this->description),
             'status' => ['value' => $this->status->value, 'label' => $this->status->label()],
             'priority' => ['value' => $this->priority->value, 'label' => $this->priority->label()],
+            // The email is only loaded for staff (EloquentTicketRepository::loadConversation).
+            'customer' => $this->whenLoaded('customer', fn () => $this->customer ? array_filter([
+                'id' => $this->customer->id,
+                'name' => $this->customer->name,
+                'email' => $this->customer->getAttribute('email'),
+            ], fn ($value) => $value !== null) : null),
             'category' => $this->whenLoaded('category', fn () => $this->category ? [
                 'id' => $this->category->id,
                 'name' => $this->category->name,

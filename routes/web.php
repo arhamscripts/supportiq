@@ -2,10 +2,16 @@
 
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\SecurityController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Agent\DashboardController as AgentDashboardController;
+use App\Http\Controllers\Agent\TicketCommentController as AgentTicketCommentController;
+use App\Http\Controllers\Agent\TicketController as AgentTicketController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\Customer\TicketCommentController;
 use App\Http\Controllers\Customer\TicketController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NotificationController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -36,7 +42,10 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
     Route::delete('/account/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     Route::get('/account/security', [SecurityController::class, 'show'])->name('security.show');
 
-    Route::inertia('/notifications', 'Placeholder', $placeholder('Notifications', 3))->name('notifications.index');
+    // Notifications for every role (FR-60, FR-61)
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
 
     // Attachment downloads for every role; AttachmentPolicy decides (NFR-04).
     Route::get('/attachments/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
@@ -53,20 +62,39 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
     });
 
     // Agent desk
-    Route::middleware('role:agent')->group(function () use ($placeholder) {
-        Route::inertia('/agent', 'Placeholder', $placeholder('Agent dashboard', 3))->name('agent.dashboard');
+    Route::middleware('role:agent')->group(function () {
+        Route::get('/agent', AgentDashboardController::class)->name('agent.dashboard');
     });
 
     Route::middleware('role:agent,admin')->group(function () use ($placeholder) {
-        Route::inertia('/agent/tickets', 'Placeholder', $placeholder('Ticket queue', 3))->name('agent.tickets.index');
+        // Ticket queue and workspace (FR-20–23)
+        Route::prefix('agent/tickets')->name('agent.tickets.')->controller(AgentTicketController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{ticket}', 'show')->name('show');
+            Route::patch('/{ticket}', 'update')->name('update');
+            Route::delete('/{ticket}', 'destroy')->name('destroy');
+            Route::post('/{ticket}/comments', [AgentTicketCommentController::class, 'store'])->name('comments.store');
+        });
+
         Route::inertia('/kb', 'Placeholder', $placeholder('Knowledge base', 4))->name('kb.index');
     });
 
     // Admin
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () use ($placeholder) {
         Route::inertia('/analytics', 'Placeholder', $placeholder('Analytics', 7))->name('analytics');
-        Route::inertia('/users', 'Placeholder', $placeholder('Users', 3))->name('users.index');
-        Route::inertia('/categories', 'Placeholder', $placeholder('Categories', 3))->name('categories.index');
+
+        // User management (FR-04)
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
+        Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+
+        // Categories
+        Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+        Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
+        Route::patch('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+        Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+
         Route::inertia('/ai-logs', 'Placeholder', $placeholder('AI usage log', 7))->name('ai-logs.index');
         Route::inertia('/activity', 'Placeholder', $placeholder('Activity log', 7))->name('activity.index');
     });

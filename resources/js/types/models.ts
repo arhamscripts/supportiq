@@ -1,3 +1,5 @@
+import type { Role } from '@/types';
+
 /**
  * Shapes of the API resources in app/Http/Resources (NFR-14).
  */
@@ -41,6 +43,8 @@ export interface Ticket {
     description?: string;
     status: EnumValue<TicketStatusValue>;
     priority: EnumValue<TicketPriorityValue>;
+    /** The email is only sent to staff. */
+    customer?: { id: number; name: string; email?: string } | null;
     category?: { id: number; name: string } | null;
     assignee?: { id: number; name: string } | null;
     attachments?: Attachment[];
@@ -80,4 +84,67 @@ export interface AttachmentLimits {
     max_files: number;
     max_kilobytes: number;
     extensions: string[];
+}
+
+export interface Option<T extends string = string> {
+    value: T;
+    label: string;
+}
+
+/** Select options for the agent queue and workspace. */
+export interface StaffOptions {
+    statuses: Option<TicketStatusValue>[];
+    priorities: Option<TicketPriorityValue>[];
+    categories: { id: number; name: string }[];
+    agents: { id: number; name: string }[];
+}
+
+/** Query-string filters echoed back by the queue (App\Support\TicketFilters). */
+export interface TicketFilterValues {
+    q: string;
+    status: string;
+    priority: string;
+    category: string;
+    assignee: string;
+    sort: 'updated' | 'oldest' | 'priority';
+}
+
+/** One ticket timeline entry (App\Http\Resources\ActivityResource). */
+export interface Activity {
+    id: number;
+    action: string;
+    description: string;
+    /** Null for system actions (queued jobs, the AI). */
+    actor: { id: number; name: string } | null;
+    created_at: string;
+}
+
+export interface AppNotification {
+    id: string;
+    message: string;
+    reference: string | null;
+    subject: string | null;
+    read: boolean;
+    created_at: string;
+}
+
+export interface AdminUser {
+    id: number;
+    name: string;
+    email: string;
+    role: Option<Role>;
+    is_active: boolean;
+    tickets_count: number;
+    open_assigned_count: number;
+    created_at: string;
+    can: { change_role: boolean; deactivate: boolean; activate: boolean };
+}
+
+export interface CategoryRow {
+    id: number;
+    name: string;
+    slug: string;
+    description: string | null;
+    tickets_count: number;
+    articles_count: number;
 }

@@ -13,8 +13,39 @@ class EloquentCategoryRepository implements CategoryRepositoryInterface
         return Category::query()->orderBy('name')->get();
     }
 
+    public function allWithUsage(): Collection
+    {
+        return Category::query()
+            ->withCount(['tickets', 'articles'])
+            ->orderBy('name')
+            ->get();
+    }
+
     public function findBySlug(string $slug): ?Category
     {
         return Category::query()->where('slug', $slug)->first();
+    }
+
+    public function create(array $attributes): Category
+    {
+        return Category::create($attributes);
+    }
+
+    public function update(Category $category, array $attributes): Category
+    {
+        $category->update($attributes);
+
+        return $category;
+    }
+
+    public function usageCount(Category $category): int
+    {
+        // withTrashed: a soft-deleted ticket still points at the category.
+        return $category->tickets()->withTrashed()->count() + $category->articles()->count();
+    }
+
+    public function delete(Category $category): void
+    {
+        $category->delete();
     }
 }

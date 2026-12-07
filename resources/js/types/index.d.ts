@@ -1,3 +1,4 @@
+import type { AppNotification } from '@/types/models';
 import { Config } from 'ziggy-js';
 
 /** Mirrors App\Enums\Role. */
@@ -24,5 +25,9 @@ export type PageProps<
         success: string | null;
         error: string | null;
     };
+    /** FR-61: null for guests. */
+    notifications: { unread: number } | null;
+    /** Only present after the bell asks for it (optional prop). */
+    notificationsPreview?: AppNotification[];
     ziggy: Config & { location: string };
 };

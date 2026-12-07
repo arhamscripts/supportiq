@@ -50,4 +50,26 @@ class CommentService
             return $comment;
         });
     }
+
+    /**
+     * FR-23: a note only staff can see. It does not count as a first
+     * response and does not change the ticket status.
+     */
+    public function addInternalNote(Ticket $ticket, User $author, string $body): TicketComment
+    {
+        return DB::transaction(function () use ($ticket, $author, $body) {
+            $comment = $this->tickets->addComment($ticket, [
+                'user_id' => $author->id,
+                'body' => $body,
+                'is_internal' => true,
+                'is_ai_assisted' => false,
+            ]);
+
+            $this->tickets->touch($ticket);
+
+            CommentPosted::dispatch($comment);
+
+            return $comment;
+        });
+    }
 }

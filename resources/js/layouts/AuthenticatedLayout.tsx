@@ -1,6 +1,7 @@
 import { AppBreadcrumb, BreadcrumbSegment } from '@/components/app-breadcrumb';
 import { AppCommand } from '@/components/app-command';
 import { AppSidebar } from '@/components/app-sidebar';
+import { NotificationBell } from '@/components/notification-bell';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -42,6 +43,9 @@ export default function AuthenticatedLayout({
                                 className="mr-2 h-4"
                             />
                             <AppBreadcrumb items={breadcrumbs} />
+                        </div>
+                        <div className="ml-auto px-4">
+                            <NotificationBell />
                         </div>
                     </header>
                     <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
