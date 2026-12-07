@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Providers;
+
+use App\Repositories\Contracts\CategoryRepositoryInterface;
+use App\Repositories\Contracts\TicketRepositoryInterface;
+use App\Repositories\Contracts\UserRepositoryInterface;
+use App\Repositories\Eloquent\EloquentCategoryRepository;
+use App\Repositories\Eloquent\EloquentTicketRepository;
+use App\Repositories\Eloquent\EloquentUserRepository;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Binds repository interfaces to their Eloquent implementations (PRD §12.3).
+ * Services depend on the interfaces only.
+ */
+class RepositoryServiceProvider extends ServiceProvider
+{
+    /**
+     * @var array<class-string, class-string>
+     */
+    public array $bindings = [
+        TicketRepositoryInterface::class => EloquentTicketRepository::class,
+        CategoryRepositoryInterface::class => EloquentCategoryRepository::class,
+        UserRepositoryInterface::class => EloquentUserRepository::class,
+    ];
+}

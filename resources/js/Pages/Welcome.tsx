@@ -1,7 +1,7 @@
+import { AppLogo } from '@/components/app-logo';
 import { Ripple } from '@/components/ui/ripple';
 import { PageProps } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { Command } from 'lucide-react';
 
 export default function Welcome({ auth }: PageProps) {
     return (
@@ -15,10 +15,7 @@ export default function Welcome({ auth }: PageProps) {
                             href="#"
                             className="flex items-center gap-2 font-medium"
                         >
-                            <div className="bg-primary text-primary-foreground flex h-6 w-6 items-center justify-center rounded-md">
-                                <Command className="size-4" />
-                            </div>
-                            React Inertia Laravel
+                            <AppLogo />
                         </a>
 
                         <nav className="flex items-center gap-4">

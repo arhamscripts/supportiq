@@ -8,8 +8,10 @@ import {
     CommandList,
     CommandSeparator,
 } from '@/components/ui/command';
-import { router } from '@inertiajs/react';
-import { BadgeCheck, LayoutDashboard, Lock, Moon, Sun } from 'lucide-react';
+import { navigationFor } from '@/lib/navigation';
+import { PageProps } from '@/types';
+import { router, usePage } from '@inertiajs/react';
+import { BadgeCheck, Lock, Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTheme } from './theme-provider';
 
@@ -19,12 +21,7 @@ interface NavigationItem {
     icon: React.ReactNode;
 }
 
-const navigationItems: NavigationItem[] = [
-    {
-        title: 'Dashboard',
-        href: '/dashboard',
-        icon: <LayoutDashboard />,
-    },
+const accountItems: NavigationItem[] = [
     {
         title: 'Profile',
         href: '/account/profile',
@@ -39,6 +36,18 @@ const navigationItems: NavigationItem[] = [
 
 export function AppCommand() {
     const [isOpen, setIsOpen] = useState(false);
+    const { auth } = usePage<PageProps>().props;
+
+    const navigationItems: NavigationItem[] = [
+        ...navigationFor(auth.user.role).flatMap((group) =>
+            group.items.map((item) => ({
+                title: item.title,
+                href: route(item.route),
+                icon: <item.icon />,
+            })),
+        ),
+        ...accountItems,
+    ];
 
     const { setTheme } = useTheme();
 

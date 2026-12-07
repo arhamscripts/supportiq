@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tests, style and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Phase 4 adds a pgvector/pgvector:pg16 service container here (PRD §13.3).
+    # Until then the suite runs on in-memory SQLite (phpunit.xml).
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, sqlite3, pdo_pgsql, zip, fileinfo
+          coverage: pcov
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: PHP style (Pint)
+        run: ./vendor/bin/pint --test
+
+      - name: ESLint
+        run: pnpm run lint
+
+      - name: Prettier
+        run: pnpm exec prettier --check resources/js
+
+      - name: TypeScript
+        run: pnpm exec tsc --noEmit
+
+      - name: Build assets
+        run: pnpm run build
+
+      - name: Tests with coverage (min 70%, PRD M6)
+        run: php artisan test --coverage --min=70

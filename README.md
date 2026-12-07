@@ -34,7 +34,17 @@ php artisan serve
 pnpm run dev
 ```
 
-Then open http://localhost:8000. A queue worker (`php artisan queue:work --queue=ai,default`) is needed from the AI phase onward.
+Then open http://localhost:8000.
+
+### Development accounts
+
+`php artisan migrate --seed` (or `migrate:fresh --seed` to start over) creates 5 categories, demo data
+(60 tickets, 15 KB articles, AI suggestions in mixed states) and three accounts per role:
+`customer1@supportiq.test`, `agent1@supportiq.test`, `admin1@supportiq.test` (…`2`, `3`).
+The dev-only password is in [`database/seeders/UserSeeder.php`](database/seeders/UserSeeder.php).
+The user and demo seeders run only in the `local` and `testing` environments.
+
+A queue worker (`php artisan queue:work --queue=ai,default`) is needed from the AI phase onward.
 
 ## Checks before every push
 

@@ -1,5 +1,5 @@
+import { AppLogo } from '@/components/app-logo';
 import { Link } from '@inertiajs/react';
-import { Command } from 'lucide-react';
 
 export default function AuthenticationLayout({
     children,
@@ -14,10 +14,7 @@ export default function AuthenticationLayout({
                         href="/"
                         className="flex items-center gap-2 font-medium"
                     >
-                        <div className="bg-primary text-primary-foreground flex h-6 w-6 items-center justify-center rounded-md">
-                            <Command className="size-4" />
-                        </div>
-                        React Inertia Laravel
+                        <AppLogo />
                     </Link>
                 </div>
                 <div className="flex flex-1 items-center justify-center">

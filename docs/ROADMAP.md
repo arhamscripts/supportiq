@@ -6,10 +6,10 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 | Phase | Scope | PRD refs | Status |
 | --- | --- | --- | --- |
 | 0. Foundation | Toolchain, starter imported, baseline fixed and green | §12 | Done |
-| 1. Roles and domain schema | `Role`, `TicketStatus`, `TicketPriority` enums; `role` middleware; migrations, models, relationships, scopes, factories and seeders for all PRD §9 tables; repository interfaces + service provider; policy skeletons; role-based sidebar; GitHub Actions CI | FR-02, FR-03, §9, NFR-13 | Next |
-| 2. Customer tickets | `TicketService`, `CommentService`, FormRequests, SIQ references, attachments on a private disk; My tickets, New ticket, Ticket detail; reply, close, reopen | FR-10–14, NFR-04, T-01–T-03 | |
+| 1. Roles and domain schema | `Role`, `TicketStatus`, `TicketPriority` enums; `role` middleware; migrations, models, relationships, scopes, factories and seeders for all PRD §9 tables; repository interfaces + service provider; policies for the §11 matrix; role-based sidebar; GitHub Actions CI | FR-02, FR-03, §9, NFR-13 | Done |
+| 2. Customer tickets | `TicketService`, `CommentService`, FormRequests, SIQ references, attachments on a private disk; My tickets, New ticket, Ticket detail; reply, close, reopen | FR-10–14, NFR-04, T-01–T-03 | Next |
 | 3. Agent desk and admin | Ticket queue (filters, search, pagination, eager loading), ticket workspace, assign/status/priority, internal notes, activity log observer, notifications + bell, user management, categories | FR-04, FR-20–23, FR-60–62, T-12, T-13 | |
-| 4. Knowledge base + PostgreSQL | Switch to PostgreSQL 16 + pgvector; KB CRUD, publish/archive, help centre, full-text search | FR-50–51, NFR-07 | |
+| 4. Knowledge base + PostgreSQL | Switch to PostgreSQL 16 + pgvector; KB CRUD, publish/archive, help centre, full-text search; add `kb_articles.embedding vector(1024)` + HNSW and GIN indexes; pgvector service in CI | FR-50–51, NFR-07 | |
 | 5. AI foundation and triage | `LlmClient`, `PromptBuilder`, `ai_usage_logs`, `TriageService`, `TriageTicketJob`, triage card (Accept/Edit), `AI_ENABLED` switch | FR-30–32, FR-45, NFR-11, T-04–T-07, T-11 | |
 | 6. Reply agent and semantic search | Tools, bounded `ReplyAgent` loop, draft panel (approve/discard/regenerate), embeddings, hybrid KB search, rate limiting | FR-40–44, FR-52–53, §6.4, T-08–T-10, T-17–T-19 | |
 | 7. Analytics and polish | `AnalyticsRepository`, admin dashboard charts, AI usage log and activity log pages, error pages, demo seeder, responsive/a11y pass, coverage ≥ 70% | FR-70–74, M1–M7, T-14–T-16 | |
@@ -27,8 +27,26 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 - Inertia SSR is off by default (`INERTIA_SSR_ENABLED=false`). We don't run an SSR server, and leaving it on made every render try `127.0.0.1:13714`.
 - `tests/TestCase.php` calls `withoutVite()` and `Http::preventStrayRequests()` (PRD §13.3).
 
+## Phase 1 notes (done 8 Dec 2026)
+
+- **Enums** in `app/Enums`: the PRD's `Role`, `TicketStatus`, `TicketPriority`, plus `KbArticleStatus`, `AiSuggestionType`, `AiSuggestionStatus`, `AiUsageStatus` so no column stores free-form status strings.
+- **Schema**: one migration per PRD §9 table, plus Laravel's `notifications` table. `role` and `is_active` were added to `users` in a new migration, not by editing the original one.
+- **Foreign keys** (all indexed):
+  - Ticket data (comments, attachments, suggestions, activity) cascades with its ticket.
+  - "Who did it" columns are nullable with `nullOnDelete`: comment author, uploader, KB author, requester/reviewer, activity actor, usage-log user. The starter lets users delete their own account, and that must not delete their replies on other customers' tickets. This differs from PRD §9.1, where those columns look non-null.
+  - `kb_articles.category_id` restricts delete. `tickets.category_id` sets null.
+- **Model rules**: `Ticket` gets `SIQ-000123` references from its id. `AiUsageLog` throws on update (append-only). `Attachment::path` is hidden from serialisation. `role` and `is_active` are not mass-assignable.
+- **Access**:
+  - The `role:...` middleware guards route groups.
+  - Policies cover Ticket, TicketComment, KbArticle, User, Category and AiSuggestion; gates cover `viewAnalytics`, `viewAiUsageLogs` and `viewActivityLog`.
+  - Deactivated users can't log in and are signed out mid-session.
+- **KB publishing (decided 8 Dec 2026)**: only admins publish, archive or delete KB articles (PRD §11). Agents create and edit drafts. This overrides the "publish, archive" wording in FR-50.
+- **Routes**: every PRD §10 page is registered behind its role middleware and renders `Placeholder` until its phase replaces it. `/dashboard` redirects agents to `/agent` and admins to `/admin/analytics`. The sidebar hides links whose route isn't registered yet (e.g. Help centre).
+- **Repositories**: Ticket, Category and User interfaces + Eloquent implementations, bound in `RepositoryServiceProvider`. Phase 2 adds services on top.
+- **Tests**: 81 tests. They cover role middleware for every route, the whole §11 matrix, model relations/scopes/cascades, repositories and seeders.
+
 ## Open items
 
 - **PostgreSQL + pgvector** (needed by Phase 4): Docker Desktop or a native install. SQLite until then.
-- **Coverage driver** (needed by M6 / CI `--coverage`): add PCOV or Xdebug to local PHP; CI can use `shivammathur/setup-php` with PCOV.
+- **Coverage**: CI runs `--coverage --min=70` with PCOV, but it has not been measured locally yet (local PCOV install pending). If the first CI run is below 70%, it shows in the "Tests with coverage" step.
 - **PRD §12.4 checklist**: confirm the starter's licence with its author and that the instructor accepts an open-source base.
