@@ -47,6 +47,6 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 
 ## Open items
 
-- **PostgreSQL + pgvector** (needed by Phase 4): Docker Desktop or a native install. SQLite until then.
-- **Coverage**: CI runs `--coverage --min=70` with PCOV, but it has not been measured locally yet (local PCOV install pending). If the first CI run is below 70%, it shows in the "Tests with coverage" step.
+- **PostgreSQL + pgvector**: Docker Desktop is installed (8 Dec 2026), so the pgvector/pgvector:pg16 container can be used. Planned for Phase 4.
+- **Coverage**: 99.4% (94 tests), measured in a php:8.4-cli + PCOV container to match CI. The first Phase 1 CI run failed at 65.1%: the starter had dead code (SessionController, LoginRequest, ProfileUpdateRequest, Session model, unused SecurityController update/destroy), and it is now removed.
 - **PRD §12.4 checklist**: confirm the starter's licence with its author and that the instructor accepts an open-source base.

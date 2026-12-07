@@ -26,6 +26,15 @@ test('ticket create returns the reference and defaults', function () {
         ->and($ticket->priority->value)->toBe('medium');
 });
 
+test('ticket update persists the given attributes', function () {
+    $ticket = Ticket::factory()->create(['subject' => 'Old subject']);
+
+    $updated = app(TicketRepositoryInterface::class)->update($ticket, ['subject' => 'New subject']);
+
+    expect($updated->subject)->toBe('New subject')
+        ->and($ticket->fresh()->subject)->toBe('New subject');
+});
+
 test('paginateForCustomer returns only that customer\'s tickets, newest first, eager-loaded', function () {
     $customer = User::factory()->create();
     $older = Ticket::factory()->create(['customer_id' => $customer->id, 'created_at' => now()->subDay()]);
