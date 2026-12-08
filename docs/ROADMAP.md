@@ -8,9 +8,9 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 | 0. Foundation | Toolchain, starter imported, baseline fixed and green | §12 | Done |
 | 1. Roles and domain schema | `Role`, `TicketStatus`, `TicketPriority` enums; `role` middleware; migrations, models, relationships, scopes, factories and seeders for all PRD §9 tables; repository interfaces + service provider; policies for the §11 matrix; role-based sidebar; GitHub Actions CI | FR-02, FR-03, §9, NFR-13 | Done |
 | 2. Customer tickets | `TicketService`, `CommentService`, FormRequests, SIQ references, attachments on a private disk; My tickets, New ticket, Ticket detail; reply, close, reopen | FR-10–14, NFR-04, T-01–T-03 | Done |
-| 3. Agent desk and admin | Ticket queue (filters, search, pagination, eager loading), ticket workspace, assign/status/priority, internal notes, activity log observer, notifications + bell, user management, categories | FR-04, FR-20–23, FR-60–62, T-12, T-13 | Done (browser check pending) |
-| 4. Knowledge base + PostgreSQL | Switch to PostgreSQL 16 + pgvector; KB CRUD, publish/archive, help centre, full-text search; add `kb_articles.embedding vector(1024)` + HNSW and GIN indexes; pgvector service in CI | FR-50–51, NFR-07 | Next |
-| 5. AI foundation and triage | `LlmClient`, `PromptBuilder`, `ai_usage_logs`, `TriageService`, `TriageTicketJob`, triage card (Accept/Edit), `AI_ENABLED` switch | FR-30–32, FR-45, NFR-11, T-04–T-07, T-11 | |
+| 3. Agent desk and admin | Ticket queue (filters, search, pagination, eager loading), ticket workspace, assign/status/priority, internal notes, activity log observer, notifications + bell, user management, categories | FR-04, FR-20–23, FR-60–62, T-12, T-13 | Done |
+| 4. Knowledge base + PostgreSQL | Switch to PostgreSQL 16 + pgvector; KB CRUD, publish/archive, help centre, full-text search; add `kb_articles.embedding vector(1024)` + HNSW and GIN indexes; pgvector service in CI | FR-50–51, NFR-07 | Done |
+| 5. AI foundation and triage | `LlmClient`, `PromptBuilder`, `ai_usage_logs`, `TriageService`, `TriageTicketJob`, triage card (Accept/Edit), `AI_ENABLED` switch | FR-30–32, FR-45, NFR-11, T-04–T-07, T-11 | Next |
 | 6. Reply agent and semantic search | Tools, bounded `ReplyAgent` loop, draft panel (approve/discard/regenerate), embeddings, hybrid KB search, rate limiting | FR-40–44, FR-52–53, §6.4, T-08–T-10, T-17–T-19 | |
 | 7. Analytics and polish | `AnalyticsRepository`, admin dashboard charts, AI usage log and activity log pages, error pages, demo seeder, responsive/a11y pass, coverage ≥ 70% | FR-70–74, M1–M7, T-14–T-16 | |
 
@@ -64,8 +64,81 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 - **UI**: customer dashboard (status counts and recent tickets), My tickets (paginated table), New ticket (drag-and-drop files, upload progress), and Ticket detail (thread, reply, close with confirmation, reopen). Flash messages show as toasts, and pages pass breadcrumbs to the layout.
 - **Tests**: 137 tests, coverage 99.2%. They cover T-01 (403 on another customer's ticket), T-02 (no internal notes in props), T-03 (validation), status transitions, downloads, rollback and the N+1 guard on the ticket list.
 
+## Phase 3 notes (done 8 Dec 2026)
+
+- **Staff queue** (FR-20, FR-21): `TicketFilters` turns the query string into a readonly value object. Unknown values fall back to the defaults, so a bad link never errors. It filters by status (active, all or one status), priority, category and assignee (me, unassigned or a person). Search covers reference, subject and description. There are three sorts: updated, oldest and priority. The list is eager loaded and stays within 10 queries (T-13).
+- **Workspace** (FR-22, FR-23):
+  - The status, priority, category and assignee selects save on change.
+  - Agents can post a reply or an internal note.
+  - The customer card, with the customer's email, is shown to staff only.
+  - Admins also get a delete dialog (soft delete).
+- **Assignment**: only active agents and admins can be assigned. Deactivating a user, or changing a staff member to customer, sends their open tickets back to the queue.
+- **Activity log** (FR-60–62):
+  - `TicketObserver` records ticket creation, status, priority, category and assignment changes, deletion and restore, through `ActivityLogger`.
+  - Names are stored as snapshots, so history still reads correctly after a rename.
+  - Force deletes are not logged.
+  - `ActivityResource` builds each sentence on the server, e.g. "assigned the ticket to themselves".
+- **Notifications** (FR-04):
+  - `SendTicketNotifications` decides who is notified:
+    - New ticket: admins.
+    - Assignment: the new assignee.
+    - Staff reply: the customer.
+    - Customer reply: the assignee.
+    - Internal note: the assignee.
+    - Status change: the customer and the assignee.
+  - The person who made the change is never notified, and neither are inactive users. Internal notes never reach the customer.
+  - Notifications are queued with `afterCommit` and sent to the database and by mail. Locally that needs a queue worker (see the README).
+  - The bell's unread count comes from a shared prop, and its preview loads lazily (`Inertia::optional`). The notifications page names its prop `items` so it can't overwrite the bell's `notifications`.
+- **Admin**:
+  - Users page: search, role filter, role change, deactivate and activate. Admins can't change their own role or deactivate themselves.
+  - Categories page: add, rename and delete. A category that is in use, trashed tickets included, can't be deleted, and the page shows an error instead.
+- **Browser check** found four problems, all fixed:
+  - Clear filters could re-apply the old search.
+  - The workspace's side column squeezed the thread at `lg`, so it now starts at `xl`.
+  - Self-assignment read "to Bilal" instead of "to themselves".
+  - The slug error didn't clear when the name was edited.
+- **Not done yet**: bulk actions (FR-24); the admin activity log page (Phase 7); agents creating tickets for customers.
+- **Tests**: 149 tests. They cover the queue filters and query count (T-13), the workspace and §11 rules (T-12), assignment, who gets notified, the bell, users, categories and deletion.
+
+## Phase 4 notes (done 8 Dec 2026)
+
+- **PostgreSQL 16 + pgvector** everywhere (PRD §8, R7):
+  - Local: `compose.yaml` runs `pgvector/pgvector:pg16` on `127.0.0.1:5432`. An init script also creates `supportiq_test`.
+  - Tests: `phpunit.xml` and `.env.testing` point at `supportiq_test`. SQLite is no longer used.
+  - CI: the same image runs as a service container.
+  - All 149 earlier tests passed on PostgreSQL unchanged.
+- **Schema** (§9.1, NFR-07): a new migration enables the `vector` extension and adds:
+  - `kb_articles.embedding vector(1024)` with an HNSW index (cosine distance);
+  - a GIN full-text index on `to_tsvector('english', title) || to_tsvector('english', body)`.
+
+  All of it uses Laravel's own helpers (`vector()`, `vectorIndex()`, `fullText()`). The embedding stays empty until Phase 6 (FR-53).
+- **Keyword search**: `KbArticle::scopeSearch` uses `whereFullText(..., mode: websearch)`, which builds the same expression as the index, so the index is used.
+  - It stems words: "reset passwords" finds "How to reset your password".
+  - A title `ILIKE` also catches partial words while typing.
+  - Results are ranked with `ts_rank`, title matches above body matches.
+  - "money back" finds nothing, because no article shares a word with it. Phase 6's semantic search fills that gap (T-17).
+- **Staff KB** (FR-50, pages 11–12):
+  - The list has status tabs with counts, search and a category filter.
+  - The editor has Markdown Write/Preview, tags (chips, lower-cased, at most 10) and a category.
+  - Agents save drafts and may edit published articles (§11); saved changes go live straight away.
+  - Admins can also save and publish, archive, and delete (with a confirmation that suggests archiving instead).
+  - The standalone publish endpoint was dropped: "Save and publish" covers it.
+- **Slugs**: generated from the title (`-2`, `-3` when taken). The slug follows title changes until the article is first published, then stays fixed so links keep working. Republishing an archived article keeps its first `published_at`.
+- **Help centre** (FR-51, page 7):
+  - Public routes `/help` and `/help/{slug}`. Guests get a simple header layout; signed-in users keep their sidebar.
+  - Category chips with counts, ranked search, article page, and up to 3 related articles from the same category.
+  - Drafts and archived articles are a 404 for everyone, staff included (staff preview drafts in the editor).
+  - "Contact support" is shown to guests (via login) and customers, not to staff.
+  - The Welcome page links to it.
+- **Markdown safety**: `AppSupportMarkdown` renders GitHub-flavoured Markdown for both the editor preview and the help centre. It strips raw HTML and drops `javascript:` links.
+- **Demo data**: `KbArticleSeeder` writes 15 short, realistic articles, replacing the lorem-ipsum factory ones: 12 published, 2 drafts, 1 archived, dated over the last two months. They give Phase 6 real text to embed.
+- **Browser check** found three problems, all fixed:
+  - Seeded articles all showed today's date as "Updated".
+  - The KB table overflowed at 1024 px, so the Author column now starts at `xl`.
+  - When the editor's side panel stacked under the body, Save came before the Category and Tags fields. Details now comes first.
+- **Tests**: 169 tests, coverage 96.9%. The new ones cover the schema and indexes, the list and its filters, relevance ranking, create and update rules, the admin-only publish/archive/delete (§11), validation, preview sanitising, the help centre's visibility rules and its query count.
+
 ## Open items
 
-- **PostgreSQL + pgvector**: Docker Desktop is installed (8 Dec 2026), so the pgvector/pgvector:pg16 container can be used. Planned for Phase 4.
-- **Coverage**: 99.2% (137 tests) after Phase 2, measured in a php:8.4-cli + PCOV container to match CI. The first Phase 1 CI run failed at 65.1%: the starter had dead code (SessionController, LoginRequest, ProfileUpdateRequest, Session model, unused SecurityController update/destroy), and it is now removed.
+- **Coverage**: 96.9% (169 tests) after Phase 4. It is measured in a php:8.4-cli container with PCOV and `pdo_pgsql`, on the compose network (`DB_HOST=db`), to match CI. Phase 3 wasn't measured locally because Docker Desktop wasn't running; CI's 70% gate passed on the "phase 3" commit. 99.2% (137 tests) after Phase 2, measured in a php:8.4-cli + PCOV container to match CI. The first Phase 1 CI run failed at 65.1%: the starter had dead code (SessionController, LoginRequest, ProfileUpdateRequest, Session model, unused SecurityController update/destroy), and it is now removed.
 - **PRD §12.4 checklist**: confirm the starter's licence with its author and that the instructor accepts an open-source base.

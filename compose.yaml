@@ -1,0 +1,26 @@
+# Local PostgreSQL 16 + pgvector (PRD §8, §12.3). CI uses the same image.
+#   docker compose up -d
+# Creates the `supportiq` database, and `supportiq_test` for the test suite.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: supportiq-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: supportiq
+      POSTGRES_USER: supportiq
+      POSTGRES_PASSWORD: secret
+    ports:
+      # Only reachable from this machine.
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - supportiq-db:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U supportiq -d supportiq']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  supportiq-db:

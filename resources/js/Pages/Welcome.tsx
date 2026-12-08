@@ -19,6 +19,12 @@ export default function Welcome({ auth }: PageProps) {
                         </a>
 
                         <nav className="flex items-center gap-4">
+                            <Link
+                                href={route('help.index')}
+                                className="rounded-md text-black ring-1 ring-transparent transition hover:text-black/70 focus:outline-hidden focus-visible:ring-[#FF2D20] dark:text-white dark:hover:text-white/80 dark:focus-visible:ring-white"
+                            >
+                                Help centre
+                            </Link>
                             {auth.user ? (
                                 <Link
                                     href={route('dashboard')}

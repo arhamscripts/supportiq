@@ -19,6 +19,14 @@ interface CategoryRepositoryInterface
      */
     public function allWithUsage(): Collection;
 
+    /**
+     * Categories with at least one published article, with
+     * published_articles_count, for the help centre filter.
+     *
+     * @return Collection<int, Category>
+     */
+    public function withPublishedArticles(): Collection;
+
     public function findBySlug(string $slug): ?Category;
 
     /**

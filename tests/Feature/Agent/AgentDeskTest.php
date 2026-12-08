@@ -96,7 +96,7 @@ test('assigning notifies the new assignee, but not when assigning yourself', fun
     Notification::assertNotSentTo($this->agent, TicketAssignedNotification::class);
 
     $this->actingAs($this->agent)->get(route('agent.tickets.show', $ticket))
-        ->assertInertia(fn (Assert $page) => $page->where('activity.0.description', "reassigned the ticket from {$other->name} to {$this->agent->name}"));
+        ->assertInertia(fn (Assert $page) => $page->where('activity.0.description', "reassigned the ticket from {$other->name} to themselves"));
 
     $this->actingAs($this->agent)
         ->patch(route('agent.tickets.update', $ticket), ['assigned_to' => $this->customer->id])
@@ -196,4 +196,16 @@ test('only admins delete tickets, and it is logged', function () {
 
     expect(Ticket::withTrashed()->find($ticket->id)->trashed())->toBeTrue();
     $this->assertDatabaseHas('activity_logs', ['ticket_id' => $ticket->id, 'action' => 'deleted']);
+});
+
+test('the timeline says "themselves" when agents assign a ticket to themselves', function () {
+    $ticket = Ticket::factory()->create();
+
+    $this->actingAs($this->agent)->patch(route('agent.tickets.update', $ticket), ['assigned_to' => $this->agent->id]);
+    $this->actingAs($this->agent)->patch(route('agent.tickets.update', $ticket), ['assigned_to' => null]);
+
+    $this->actingAs($this->agent)->get(route('agent.tickets.show', $ticket))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('activity.0.description', "unassigned {$this->agent->name}")
+            ->where('activity.1.description', 'assigned the ticket to themselves'));
 });

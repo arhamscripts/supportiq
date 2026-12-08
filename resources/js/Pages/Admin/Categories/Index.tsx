@@ -141,7 +141,8 @@ function AddCategory() {
                     value={data.name}
                     onChange={(e) => {
                         setData('name', e.target.value);
-                        clearErrors('name');
+                        // The slug error is about the name too.
+                        clearErrors('name', 'slug' as 'name');
                     }}
                     maxLength={50}
                     aria-invalid={!!nameError}

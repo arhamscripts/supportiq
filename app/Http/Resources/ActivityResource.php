@@ -74,6 +74,11 @@ class ActivityResource extends JsonResource
         $from = $name($old);
         $to = $name($new);
 
+        // "Bilal assigned the ticket to themselves", not "... to Bilal".
+        if ($to !== null && $this->user_id !== null && ($new[$idKey] ?? null) === $this->user_id) {
+            $to = 'themselves';
+        }
+
         return match (true) {
             $from === null => sprintf($set, $from, $to),
             $to === null => sprintf($removed, $from, $to),

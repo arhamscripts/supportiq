@@ -6,8 +6,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The pgvector embedding column (vector 1024), its HNSW index and the
- * full-text GIN index are added in Phase 4, when we move to PostgreSQL.
+ * The embedding column and the HNSW and full-text indexes are added by
+ * 2026_12_09_000001_add_search_indexes_to_kb_articles_table (Phase 4).
  */
 return new class extends Migration
 {

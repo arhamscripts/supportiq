@@ -2,8 +2,10 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\KbArticleStatus;
 use App\Models\Category;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class EloquentCategoryRepository implements CategoryRepositoryInterface
@@ -17,6 +19,17 @@ class EloquentCategoryRepository implements CategoryRepositoryInterface
     {
         return Category::query()
             ->withCount(['tickets', 'articles'])
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function withPublishedArticles(): Collection
+    {
+        $published = fn (Builder $q) => $q->where('status', KbArticleStatus::Published);
+
+        return Category::query()
+            ->whereHas('articles', $published)
+            ->withCount(['articles as published_articles_count' => $published])
             ->orderBy('name')
             ->get();
     }

@@ -42,7 +42,10 @@ class KbArticlePolicy
         return $user->isStaff();
     }
 
-    public function publish(User $user, KbArticle $article): bool
+    /**
+     * No article yet when an admin creates and publishes in one step.
+     */
+    public function publish(User $user, ?KbArticle $article = null): bool
     {
         return $user->isAdmin();
     }

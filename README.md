@@ -9,22 +9,27 @@ Customers raise tickets; agents resolve them faster with AI triage and AI-drafte
 ## Stack
 
 Laravel 12 (PHP 8.4) · Inertia.js v2 · React 19 + TypeScript · Tailwind CSS 4 · shadcn/ui · Pest.
-Database: SQLite for now; PostgreSQL 16 + pgvector from the knowledge-base phase (see roadmap).
+Database: PostgreSQL 16 + pgvector, run in Docker ([`compose.yaml`](compose.yaml)).
 
 ## Local setup (Windows)
 
-Prerequisites: PHP 8.4 (with `pdo_sqlite`, `pdo_pgsql`, `mbstring`, `intl`, `zip`, `fileinfo`), Composer, Node.js LTS, pnpm.
+Prerequisites: PHP 8.4 (with `pdo_pgsql`, `mbstring`, `intl`, `zip`, `fileinfo`), Composer, Node.js LTS, pnpm, Docker Desktop.
 
 ```powershell
 composer install
 pnpm install
 Copy-Item .env.example .env
 php artisan key:generate
-New-Item -ItemType File database/database.sqlite
+docker compose up -d
 php artisan migrate --seed
 ```
 
-Run the app (two terminals):
+`docker compose up -d` starts PostgreSQL 16 with pgvector on `127.0.0.1:5432` and creates the
+`supportiq` database and `supportiq_test` for the tests. Data lives in the `supportiq-db` volume.
+Coming from the SQLite setup (before Phase 4)? Pull, copy the `DB_*` lines from `.env.example`
+into `.env`, then run `docker compose up -d` and `php artisan migrate:fresh --seed`.
+
+Run the app (three terminals). The queue worker sends the queued notifications:
 
 ```powershell
 php artisan serve
@@ -33,6 +38,13 @@ php artisan serve
 ```powershell
 pnpm run dev
 ```
+
+```powershell
+php artisan queue:listen --tries=1
+```
+
+`composer dev` starts all three plus `pail` on macOS and Linux; on Windows `pail` stops with
+"The [pcntl] extension is required", which is harmless.
 
 Then open http://localhost:8000.
 
@@ -44,9 +56,9 @@ Then open http://localhost:8000.
 The dev-only password is in [`database/seeders/UserSeeder.php`](database/seeders/UserSeeder.php).
 The user and demo seeders run only in the `local` and `testing` environments.
 
-A queue worker (`php artisan queue:work --queue=ai,default`) is needed from the AI phase onward.
-
 ## Checks before every push
+
+The tests run against `supportiq_test`, so the database container must be running.
 
 ```powershell
 php artisan test

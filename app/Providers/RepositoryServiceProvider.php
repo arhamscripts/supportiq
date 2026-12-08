@@ -4,11 +4,13 @@ namespace App\Providers;
 
 use App\Repositories\Contracts\ActivityLogRepositoryInterface;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
+use App\Repositories\Contracts\KnowledgeBaseRepositoryInterface;
 use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Repositories\Contracts\TicketRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Repositories\Eloquent\EloquentActivityLogRepository;
 use App\Repositories\Eloquent\EloquentCategoryRepository;
+use App\Repositories\Eloquent\EloquentKnowledgeBaseRepository;
 use App\Repositories\Eloquent\EloquentNotificationRepository;
 use App\Repositories\Eloquent\EloquentTicketRepository;
 use App\Repositories\Eloquent\EloquentUserRepository;
@@ -29,5 +31,6 @@ class RepositoryServiceProvider extends ServiceProvider
         UserRepositoryInterface::class => EloquentUserRepository::class,
         ActivityLogRepositoryInterface::class => EloquentActivityLogRepository::class,
         NotificationRepositoryInterface::class => EloquentNotificationRepository::class,
+        KnowledgeBaseRepositoryInterface::class => EloquentKnowledgeBaseRepository::class,
     ];
 }

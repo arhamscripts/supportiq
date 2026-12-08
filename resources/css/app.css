@@ -231,3 +231,75 @@
         @apply bg-background text-foreground;
     }
 }
+
+/*
+  Rendered KB articles (components/kb/markdown-content.tsx). Hand-written
+  instead of @tailwindcss/typography, and themed by the same variables.
+*/
+@layer components {
+    .markdown {
+        @apply text-foreground text-[0.9375rem] leading-7;
+    }
+    .markdown > * + * {
+        @apply mt-4;
+    }
+    .markdown h1,
+    .markdown h2,
+    .markdown h3,
+    .markdown h4 {
+        @apply mt-8 font-semibold tracking-tight;
+    }
+    .markdown h1 {
+        @apply text-2xl;
+    }
+    .markdown h2 {
+        @apply text-xl;
+    }
+    .markdown h3 {
+        @apply text-lg;
+    }
+    .markdown > :first-child {
+        @apply mt-0;
+    }
+    .markdown a {
+        @apply text-primary font-medium underline underline-offset-4;
+    }
+    .markdown ul {
+        @apply list-disc pl-6;
+    }
+    .markdown ol {
+        @apply list-decimal pl-6;
+    }
+    .markdown li + li {
+        @apply mt-1;
+    }
+    .markdown li::marker {
+        @apply text-muted-foreground;
+    }
+    .markdown blockquote {
+        @apply text-muted-foreground border-l-4 pl-4 italic;
+    }
+    .markdown code {
+        @apply bg-muted rounded px-1.5 py-0.5 font-mono text-[0.85em];
+    }
+    .markdown pre {
+        @apply bg-muted overflow-x-auto rounded-md p-4 text-sm;
+    }
+    .markdown pre code {
+        @apply bg-transparent p-0;
+    }
+    .markdown table {
+        @apply block w-full overflow-x-auto text-sm;
+        border-collapse: collapse;
+    }
+    .markdown th,
+    .markdown td {
+        @apply border px-3 py-2 text-left;
+    }
+    .markdown th {
+        @apply bg-muted font-semibold;
+    }
+    .markdown hr {
+        @apply my-8;
+    }
+}

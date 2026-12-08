@@ -96,7 +96,7 @@ export default function Show({
                     </p>
                 </header>
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
                     <div className="flex min-w-0 flex-col gap-6">
                         <Card>
                             <CardHeader>
@@ -293,7 +293,7 @@ function Composer({
                         disabled={!mode.allowed}
                         onClick={() => setData('internal', mode.internal)}
                         className={cn(
-                            'focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50',
+                            'focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50',
                             data.internal === mode.internal
                                 ? 'bg-background shadow-sm'
                                 : 'text-muted-foreground',

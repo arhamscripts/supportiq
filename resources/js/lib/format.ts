@@ -3,6 +3,8 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
     timeStyle: 'short',
 });
 
+const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -36,4 +38,9 @@ export function formatBytes(bytes: number): string {
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
 
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** "8 Dec 2026" */
+export function formatDate(iso: string): string {
+    return dateOnly.format(new Date(iso));
 }

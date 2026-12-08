@@ -33,6 +33,13 @@ class KbArticle extends Model
         'status' => 'draft',
     ];
 
+    /**
+     * The 1,024-number vector is for search only; never serialise it.
+     */
+    protected $hidden = [
+        'embedding',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -75,5 +82,40 @@ class KbArticle extends Model
     public function scopePublished(Builder $query): void
     {
         $query->where('status', KbArticleStatus::Published);
+    }
+
+    /**
+     * Keyword search (FR-51, NFR-07). Full-text matching uses the GIN index on
+     * title + body, so "reset passwords" finds "Resetting your password". The
+     * title LIKE catches partial words while someone is still typing ("pass").
+     *
+     * @param  Builder<KbArticle>  $query
+     */
+    public function scopeSearch(Builder $query, ?string $term): void
+    {
+        $term = trim((string) $term);
+
+        if ($term === '') {
+            return;
+        }
+
+        $query->where(function (Builder $query) use ($term) {
+            $query->whereFullText(['title', 'body'], $term, ['language' => 'english', 'mode' => 'websearch'])
+                ->orWhereLike('title', "%{$term}%");
+        });
+    }
+
+    /**
+     * Best matches first; a title match outweighs a body match. Partial-word
+     * matches (rank 0) come last, newest first.
+     *
+     * @param  Builder<KbArticle>  $query
+     */
+    public function scopeOrderByRelevance(Builder $query, string $term): void
+    {
+        $query->orderByRaw(
+            "ts_rank(setweight(to_tsvector('english', title), 'A') || setweight(to_tsvector('english', body), 'B'), websearch_to_tsquery('english', ?)) desc",
+            [$term],
+        )->latest('updated_at');
     }
 }

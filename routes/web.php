@@ -11,6 +11,8 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\Customer\TicketCommentController;
 use App\Http\Controllers\Customer\TicketController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HelpCentreController;
+use App\Http\Controllers\Kb\ArticleController as KbArticleController;
 use App\Http\Controllers\NotificationController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +33,10 @@ Route::get('/', function () {
 | controllers in the phase named in their props (see docs/ROADMAP.md).
 */
 $placeholder = fn (string $title, int $phase) => ['title' => $title, 'phase' => $phase];
+
+// Help centre (FR-51): public, so guests can read published articles.
+Route::get('/help', [HelpCentreController::class, 'index'])->name('help.index');
+Route::get('/help/{slug}', [HelpCentreController::class, 'show'])->name('help.show');
 
 Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
     // Sends agents and admins to their own home page.
@@ -66,7 +72,7 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
         Route::get('/agent', AgentDashboardController::class)->name('agent.dashboard');
     });
 
-    Route::middleware('role:agent,admin')->group(function () use ($placeholder) {
+    Route::middleware('role:agent,admin')->group(function () {
         // Ticket queue and workspace (FR-20–23)
         Route::prefix('agent/tickets')->name('agent.tickets.')->controller(AgentTicketController::class)->group(function () {
             Route::get('/', 'index')->name('index');
@@ -76,7 +82,17 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
             Route::post('/{ticket}/comments', [AgentTicketCommentController::class, 'store'])->name('comments.store');
         });
 
-        Route::inertia('/kb', 'Placeholder', $placeholder('Knowledge base', 4))->name('kb.index');
+        // Knowledge base (FR-50). Publish, archive and delete: admins (§11).
+        Route::prefix('kb')->name('kb.')->controller(KbArticleController::class)->whereNumber('article')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::post('/preview', 'preview')->name('preview');
+            Route::get('/{article}/edit', 'edit')->name('edit');
+            Route::patch('/{article}', 'update')->name('update');
+            Route::delete('/{article}', 'destroy')->name('destroy');
+            Route::post('/{article}/archive', 'archive')->name('archive');
+        });
     });
 
     // Admin

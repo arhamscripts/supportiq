@@ -148,3 +148,41 @@ export interface CategoryRow {
     tickets_count: number;
     articles_count: number;
 }
+
+/** Mirrors App\Enums\KbArticleStatus. */
+export type KbArticleStatusValue = 'draft' | 'published' | 'archived';
+
+/** A KB article as staff see it (App\Http\Resources\KbArticleResource). */
+export interface KbArticle {
+    id: number;
+    title: string;
+    slug: string;
+    /** Only in the editor; the list leaves it out. */
+    body?: string;
+    status: EnumValue<KbArticleStatusValue>;
+    tags: string[];
+    category?: { id: number; name: string } | null;
+    author?: { id: number; name: string } | null;
+    published_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+/** Query-string filters echoed back by the KB list (App\Support\KbArticleFilters). */
+export interface KbFilterValues {
+    q: string;
+    status: 'all' | KbArticleStatusValue;
+    category: string;
+}
+
+/** A published article in the help centre (App\Http\Resources\HelpArticleResource). */
+export interface HelpArticle {
+    id: number;
+    title: string;
+    slug: string;
+    excerpt: string;
+    tags: string[];
+    category?: { name: string; slug: string } | null;
+    published_at: string | null;
+    updated_at: string;
+}

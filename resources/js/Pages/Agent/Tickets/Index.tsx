@@ -37,7 +37,9 @@ const defaults: TicketFilterValues = {
  */
 export default function Index({ tickets, filters, options }: QueueProps) {
     const [search, setSearch] = useState(filters.q);
-    const firstRender = useRef(true);
+    // Skips the debounced search: on mount, and after "Clear filters" (which
+    // already navigated; a late search apply would restore the old filters).
+    const skipSearch = useRef(true);
 
     const apply = (changes: Partial<TicketFilterValues>) => {
         const next = { ...filters, ...changes };
@@ -59,8 +61,8 @@ export default function Index({ tickets, filters, options }: QueueProps) {
 
     // Search as you type, after a short pause.
     useEffect(() => {
-        if (firstRender.current) {
-            firstRender.current = false;
+        if (skipSearch.current) {
+            skipSearch.current = false;
             return;
         }
         if (search.trim() === filters.q) return;
@@ -196,6 +198,8 @@ export default function Index({ tickets, filters, options }: QueueProps) {
                             <Button
                                 variant="ghost"
                                 onClick={() => {
+                                    if (search !== '')
+                                        skipSearch.current = true;
                                     setSearch('');
                                     apply({ ...defaults, sort: filters.sort });
                                 }}

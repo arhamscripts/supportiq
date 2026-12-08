@@ -34,26 +34,10 @@ class DemoSeeder extends Seeder
         $agents = User::where('role', Role::Agent)->get();
         $categories = Category::all();
 
-        $this->seedArticles($agents, $categories);
+        $this->callWith(KbArticleSeeder::class, ['authors' => $agents]);
 
         foreach (range(1, 60) as $i) {
             $this->seedTicket($customers->random(), $agents, $categories->random());
-        }
-    }
-
-    private function seedArticles($agents, $categories): void
-    {
-        foreach (range(1, 15) as $i) {
-            $factory = KbArticle::factory()->state([
-                'author_id' => $agents->random()->id,
-                'category_id' => $categories->random()->id,
-            ]);
-
-            match (true) {
-                $i <= 12 => $factory->published()->create(),
-                $i <= 14 => $factory->create(),
-                default => $factory->archived()->create(),
-            };
         }
     }
 
