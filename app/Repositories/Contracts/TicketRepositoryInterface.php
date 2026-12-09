@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Models\ActivityLog;
 use App\Models\Attachment;
 use App\Models\Ticket;
 use App\Models\TicketComment;
@@ -87,6 +88,19 @@ interface TicketRepositoryInterface
      * @param  array<string, mixed>  $attributes
      */
     public function addComment(Ticket $ticket, array $attributes): TicketComment;
+
+    /**
+     * For the AI's get_ticket_history tool (§6.3): the latest public replies
+     * and status changes, oldest first. Internal notes are never included.
+     *
+     * @return Collection<int, TicketComment|ActivityLog>
+     */
+    public function historyFor(Ticket $ticket, int $limit = 20): Collection;
+
+    /**
+     * Whether anyone posted a public reply after the given moment.
+     */
+    public function hasPublicReplySince(Ticket $ticket, \DateTimeInterface $since): bool;
 
     /**
      * @param  array<string, mixed>  $attributes

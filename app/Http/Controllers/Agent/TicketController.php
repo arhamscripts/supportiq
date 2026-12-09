@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Agent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateTicketRequest;
 use App\Http\Resources\ActivityResource;
+use App\Http\Resources\ReplyDraftResource;
 use App\Http\Resources\TicketResource;
+use App\Http\Resources\TriageResource;
 use App\Models\Ticket;
 use App\Models\TicketComment;
+use App\Services\Ai\ReplyDraftService;
+use App\Services\Ai\TriageService;
 use App\Services\TicketService;
 use App\Support\TicketFilters;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +24,11 @@ use Inertia\Response;
  */
 class TicketController extends Controller
 {
-    public function __construct(private TicketService $tickets) {}
+    public function __construct(
+        private TicketService $tickets,
+        private TriageService $triage,
+        private ReplyDraftService $drafts,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -39,11 +47,20 @@ class TicketController extends Controller
 
         $user = $request->user();
 
+        // Closures, so the triage card and draft panel can poll (only:
+        // ['triage'] / ['draft']) without reloading the whole conversation.
         return Inertia::render('Agent/Tickets/Show', [
-            'ticket' => new TicketResource($this->tickets->conversationFor($ticket, $user)),
-            'activity' => ActivityResource::collection($this->tickets->activityFor($ticket)),
-            'options' => $this->tickets->staffOptions(),
-            'can' => [
+            'ticket' => fn () => new TicketResource($this->tickets->conversationFor($ticket, $user)),
+            'activity' => fn () => ActivityResource::collection($this->tickets->activityFor($ticket)),
+            'options' => fn () => $this->tickets->staffOptions(),
+            'triage' => fn () => ($triage = $this->triage->latestFor($ticket))
+                ? new TriageResource($triage, $this->triage->categories())
+                : null,
+            'draft' => fn () => ($draft = $this->drafts->current($ticket))
+                ? new ReplyDraftResource($draft)
+                : null,
+            'ai' => fn () => ['enabled' => $this->triage->enabled()],
+            'can' => fn () => [
                 'update' => $user->can('update', $ticket),
                 'assign' => $user->can('assign', $ticket),
                 'reply' => $user->can('create', [TicketComment::class, $ticket, false]),

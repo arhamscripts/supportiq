@@ -186,3 +186,31 @@ export interface HelpArticle {
     published_at: string | null;
     updated_at: string;
 }
+
+/** The AI triage card (App\Http\Resources\TriageResource). Staff only. */
+export interface Triage {
+    id: number;
+    /** running: queued or in progress; ready: waiting for review. */
+    state: 'running' | 'ready' | 'accepted' | 'edited' | 'dismissed' | 'failed';
+    category: { id: number; name: string } | null;
+    priority: EnumValue<TicketPriorityValue> | null;
+    summary: string | null;
+    reviewer?: { id: number; name: string } | null;
+    reviewed_at: string | null;
+    created_at: string;
+    can_review: boolean;
+}
+
+/** An AI reply draft on the ticket workspace (FR-40–43). */
+export interface ReplyDraft {
+    id: number;
+    /** running: the agent loop is queued or working; ready: waiting for review. */
+    state: 'running' | 'ready' | 'failed';
+    body: string | null;
+    error: string | null;
+    /** FR-42; url is null when the article is no longer published. */
+    sources?: { id: number; title: string; url: string | null }[];
+    requester?: { id: number; name: string } | null;
+    can_review: boolean;
+    created_at: string;
+}

@@ -1,5 +1,7 @@
 import { AttachmentList } from '@/components/tickets/attachment-list';
+import { ReplyDraftPanel } from '@/components/tickets/reply-draft-panel';
 import { PriorityBadge, StatusBadge } from '@/components/tickets/ticket-badges';
+import { TriageCard } from '@/components/tickets/triage-card';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -22,7 +24,14 @@ import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PageProps } from '@/types';
-import type { Activity, Comment, StaffOptions, Ticket } from '@/types/models';
+import type {
+    Activity,
+    Comment,
+    ReplyDraft,
+    StaffOptions,
+    Ticket,
+    Triage,
+} from '@/types/models';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
     LoaderCircle,
@@ -41,6 +50,9 @@ interface WorkspaceProps {
     ticket: Ticket;
     activity: Activity[];
     options: StaffOptions;
+    triage: Triage | null;
+    draft: ReplyDraft | null;
+    ai: { enabled: boolean };
     can: {
         update: boolean;
         assign: boolean;
@@ -51,12 +63,15 @@ interface WorkspaceProps {
 }
 
 /**
- * Ticket workspace (PRD §10 page 10, FR-21–23, FR-62).
+ * Ticket workspace (PRD §10 page 10, FR-21–23, FR-31, FR-40–43, FR-62).
  */
 export default function Show({
     ticket,
     activity,
     options,
+    triage,
+    draft,
+    ai,
     can,
 }: WorkspaceProps) {
     const comments = ticket.comments ?? [];
@@ -138,6 +153,12 @@ export default function Show({
                                     ))}
                                 </ol>
                             )}
+                            {can.reply && (ai.enabled || draft) && (
+                                <ReplyDraftPanel
+                                    draft={draft}
+                                    ticket={ticket}
+                                />
+                            )}
                             {(can.reply || can.note) && (
                                 <Composer ticket={ticket} can={can} />
                             )}
@@ -145,6 +166,13 @@ export default function Show({
                     </div>
 
                     <aside className="flex flex-col gap-6">
+                        <TriageCard
+                            triage={triage}
+                            aiEnabled={ai.enabled}
+                            ticket={ticket}
+                            options={options}
+                            canUpdate={can.update}
+                        />
                         <DetailsCard
                             ticket={ticket}
                             options={options}

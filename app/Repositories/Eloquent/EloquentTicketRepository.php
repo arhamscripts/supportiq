@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Enums\TicketStatus;
+use App\Models\ActivityLog;
 use App\Models\Attachment;
 use App\Models\Ticket;
 use App\Models\TicketComment;
@@ -162,6 +163,42 @@ class EloquentTicketRepository implements TicketRepositoryInterface
     public function addComment(Ticket $ticket, array $attributes): TicketComment
     {
         return $ticket->comments()->create($attributes);
+    }
+
+    public function historyFor(Ticket $ticket, int $limit = 20): Collection
+    {
+        $comments = TicketComment::query()
+            ->where('ticket_id', $ticket->id)
+            ->where('is_internal', false)
+            ->with('author:id,role')
+            ->latest()
+            ->latest('id')
+            ->limit($limit)
+            ->get(['id', 'user_id', 'body', 'created_at']);
+
+        $statusChanges = ActivityLog::query()
+            ->where('ticket_id', $ticket->id)
+            ->where('action', 'status_changed')
+            ->latest()
+            ->latest('id')
+            ->limit($limit)
+            ->get(['id', 'action', 'old_values', 'new_values', 'created_at']);
+
+        return $comments->toBase()
+            ->merge($statusChanges)
+            ->sortByDesc(fn (TicketComment|ActivityLog $entry) => $entry->created_at)
+            ->take($limit)
+            ->sortBy(fn (TicketComment|ActivityLog $entry) => $entry->created_at)
+            ->values();
+    }
+
+    public function hasPublicReplySince(Ticket $ticket, \DateTimeInterface $since): bool
+    {
+        return TicketComment::query()
+            ->where('ticket_id', $ticket->id)
+            ->where('is_internal', false)
+            ->where('created_at', '>', $since)
+            ->exists();
     }
 
     public function addAttachment(Ticket $ticket, array $attributes): Attachment

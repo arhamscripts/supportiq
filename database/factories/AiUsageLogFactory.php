@@ -39,7 +39,7 @@ class AiUsageLogFactory extends Factory
             'response' => null,
             'completion_tokens' => 0,
             'status' => AiUsageStatus::Error,
-            'error_message' => 'HTTP 500 from provider',
+            'error_message' => 'The AI provider returned HTTP 500. Service temporarily unavailable',
         ]);
     }
 }

@@ -29,7 +29,8 @@ php artisan migrate --seed
 Coming from the SQLite setup (before Phase 4)? Pull, copy the `DB_*` lines from `.env.example`
 into `.env`, then run `docker compose up -d` and `php artisan migrate:fresh --seed`.
 
-Run the app (three terminals). The queue worker sends the queued notifications:
+Run the app (three terminals). The queue worker sends the queued notifications and runs AI jobs
+(the `ai` queue first, then `default`):
 
 ```powershell
 php artisan serve
@@ -40,13 +41,40 @@ pnpm run dev
 ```
 
 ```powershell
-php artisan queue:listen --tries=1
+php artisan queue:listen --queue=ai,default --tries=1
 ```
 
 `composer dev` starts all three plus `pail` on macOS and Linux; on Windows `pail` stops with
 "The [pcntl] extension is required", which is harmless.
 
 Then open http://localhost:8000.
+
+### AI features
+
+AI is off by default and the helpdesk works fully without it (NFR-11). To turn on triage, reply
+drafts and semantic KB search, set these in `.env`, then restart the queue worker:
+
+```dotenv
+AI_ENABLED=true
+DEEPINFRA_API_KEY=your-deepinfra-key
+```
+
+AI runs only when both are set. Then:
+
+- each new ticket gets a triage suggestion (category, priority and summary) that agents accept,
+  edit or dismiss on the ticket page;
+- agents can click **Draft with AI** on a ticket. The AI searches the knowledge base and drafts a
+  reply, which the agent edits and sends, regenerates or discards. Nothing is sent without them;
+- published KB articles are embedded so the AI finds them by meaning, not only by keyword.
+  Articles are embedded when published or edited. For articles that existed before AI was on
+  (for example the seeded ones), queue them once:
+
+```powershell
+php artisan kb:embed
+```
+
+Every call to the model is recorded in `ai_usage_logs`. The tests never call DeepInfra: they fake
+the HTTP responses.
 
 ### Development accounts
 

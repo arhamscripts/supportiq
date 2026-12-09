@@ -10,9 +10,9 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
 | 2. Customer tickets | `TicketService`, `CommentService`, FormRequests, SIQ references, attachments on a private disk; My tickets, New ticket, Ticket detail; reply, close, reopen | FR-10–14, NFR-04, T-01–T-03 | Done |
 | 3. Agent desk and admin | Ticket queue (filters, search, pagination, eager loading), ticket workspace, assign/status/priority, internal notes, activity log observer, notifications + bell, user management, categories | FR-04, FR-20–23, FR-60–62, T-12, T-13 | Done |
 | 4. Knowledge base + PostgreSQL | Switch to PostgreSQL 16 + pgvector; KB CRUD, publish/archive, help centre, full-text search; add `kb_articles.embedding vector(1024)` + HNSW and GIN indexes; pgvector service in CI | FR-50–51, NFR-07 | Done |
-| 5. AI foundation and triage | `LlmClient`, `PromptBuilder`, `ai_usage_logs`, `TriageService`, `TriageTicketJob`, triage card (Accept/Edit), `AI_ENABLED` switch | FR-30–32, FR-45, NFR-11, T-04–T-07, T-11 | Next |
-| 6. Reply agent and semantic search | Tools, bounded `ReplyAgent` loop, draft panel (approve/discard/regenerate), embeddings, hybrid KB search, rate limiting | FR-40–44, FR-52–53, §6.4, T-08–T-10, T-17–T-19 | |
-| 7. Analytics and polish | `AnalyticsRepository`, admin dashboard charts, AI usage log and activity log pages, error pages, demo seeder, responsive/a11y pass, coverage ≥ 70% | FR-70–74, M1–M7, T-14–T-16 | |
+| 5. AI foundation and triage | `LlmClient`, `PromptBuilder`, `ai_usage_logs`, `TriageService`, `TriageTicketJob`, triage card (Accept/Edit), `AI_ENABLED` switch | FR-30–32, FR-45, NFR-11, T-04–T-07, T-11 | Done |
+| 6. Reply agent and semantic search | Tools, bounded `ReplyAgent` loop, draft panel (approve/discard/regenerate), embeddings, hybrid KB search, rate limiting | FR-40–44, FR-52–53, §6.4, T-08–T-10, T-17–T-19 | Done |
+| 7. Analytics and polish | `AnalyticsRepository`, admin dashboard charts, AI usage log and activity log pages, error pages, demo seeder, responsive/a11y pass, coverage ≥ 70% | FR-70–74, M1–M7, T-14–T-16 | Next |
 
 ## Phase 0 notes (done 8 Dec 2026)
 
@@ -130,7 +130,7 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
   - Drafts and archived articles are a 404 for everyone, staff included (staff preview drafts in the editor).
   - "Contact support" is shown to guests (via login) and customers, not to staff.
   - The Welcome page links to it.
-- **Markdown safety**: `AppSupportMarkdown` renders GitHub-flavoured Markdown for both the editor preview and the help centre. It strips raw HTML and drops `javascript:` links.
+- **Markdown safety**: `App\Support\Markdown` renders GitHub-flavoured Markdown for both the editor preview and the help centre. It strips raw HTML and drops `javascript:` links.
 - **Demo data**: `KbArticleSeeder` writes 15 short, realistic articles, replacing the lorem-ipsum factory ones: 12 published, 2 drafts, 1 archived, dated over the last two months. They give Phase 6 real text to embed.
 - **Browser check** found three problems, all fixed:
   - Seeded articles all showed today's date as "Updated".
@@ -138,7 +138,64 @@ Requirement IDs (FR / NFR / T) refer to the PRD.
   - When the editor's side panel stacked under the body, Save came before the Category and Tags fields. Details now comes first.
 - **Tests**: 169 tests, coverage 96.9%. The new ones cover the schema and indexes, the list and its filters, relevance ranking, create and update rules, the admin-only publish/archive/delete (§11), validation, preview sanitising, the help centre's visibility rules and its query count.
 
+## Phase 5 notes (done 8 Dec 2026)
+
+- **Switch** (NFR-11): AI runs only when `AI_ENABLED=true` **and** `DEEPINFRA_API_KEY` is set (`AiSettings::enabled()`). Otherwise nothing is queued, no suggestion row is made, and no triage can be started from the ticket page. Tickets work exactly as before.
+- **Client** (`app/Services/Ai`, PRD §6):
+  - `LlmClient` talks to DeepInfra's OpenAI-compatible `/chat/completions` with Laravel's HTTP client: 30 s timeout, 2 retries with backoff, only for timeouts, connection errors, 5xx and 429. A 4xx fails at once.
+  - It is bound to `LlmClientInterface`, so Phase 6's reply agent reuses it. It already accepts `tools` and returns tool calls.
+  - Every call, successful or not, writes exactly one `ai_usage_logs` row (T-11): operation, model, user/ticket/suggestion ids, the request (without the model name or key), the answer or error body, tokens, latency and status. Provider errors become an `LlmException` with a readable message.
+  - `PromptBuilder` fills `{{ name }}` placeholders in `resources/prompts/*.md` and refuses missing values. `quote()` wraps untrusted text in tags and breaks any copy of those tags inside it.
+- **Triage** (FR-30–32):
+  - The `QueueTicketTriage` listener on `TicketCreated` creates a pending suggestion with an empty payload ("running") and dispatches `TriageTicketJob` on the `ai` queue (tries 2, backoff 10 s / 30 s). Creating the row first lets the card show progress and lets the log point at it.
+  - The prompt lists the active categories by slug. The ticket is sent inside `<ticket>` tags, with the customer's name replaced by "the customer" and email addresses by `[email]` (§6.4). The system prompt says the ticket text is data, never instructions.
+  - The answer must be JSON with a known category slug, a valid priority and a summary of at most 300 characters (code fences are tolerated). An invalid answer gets one retry that says what was wrong; a second invalid answer, or a provider error, marks the triage failed with the reason (T-06, T-07). The ticket is never touched until an agent acts.
+  - If the job itself dies, `failed()` marks the triage failed so the card never spins forever.
+- **Review** (FR-31, FR-45):
+  - Accept applies the suggestion through `TicketService::updateAsStaff`, so the usual category and priority entries reach the activity log, and stores the summary in `tickets.ai_summary`.
+  - Edit lets the agent change any field first. If anything differs from the AI's answer, the suggestion is saved as `edited` and the payload keeps the AI's answer plus an `applied` copy, so Phase 7 analytics can compare them.
+  - Dismiss marks it `rejected` and changes nothing.
+  - Each adds an activity entry (`ai_triage_accepted` / `_edited` / `_dismissed`). A suggestion can be reviewed once; running ones, reply drafts and customers are refused by `AiSuggestionPolicy`.
+  - A failed triage (or a ticket with none) can be re-queued with "Try again" / "Run AI triage", but not while one is waiting.
+- **Triage card**: the first card in the ticket workspace's side panel. While the job runs it polls every 3 s, reloading only the `triage` prop (all workspace props are now lazy closures), and stops once the result is in. The ready state shows "Now: …" under any value that differs from the ticket.
+- **Queue**: the worker must listen to `ai` as well: `php artisan queue:listen --queue=ai,default`. `composer dev` and the README are updated.
+- **Browser check**: ready, running → ready (polling), failed, accepted, edited and dismissed states, all with the seeded data. No live DeepInfra call was made (no key on this machine); the provider is covered by faked HTTP in the tests.
+- **Demo data in plain English**: `DemoTickets` holds 60 realistic support conversations (12 per category: subject, description, priority, AI summary, agent reply) plus internal notes and draft reject reasons. `DemoSeeder` uses them instead of lorem ipsum, fills `ai_summary` on reviewed triages and the usage-log prompt and response, and dates every timestamp from the ticket's own history (no more "updated just now"). The test factories still use Faker.
+- **Tests**: 188 tests. The new ones cover T-04 (queued on `ai`, nothing when off or without a key), T-05 (request shape, stored suggestion), T-06, T-07 (5xx retried, 4xx not, timeouts), T-11 (log row), data minimisation and prompt-injection quoting, accept/edit/dismiss/retry rules and the policy.
+
+## Phase 6 notes (done 10 Dec 2026)
+
+- **Client**: `LlmClient` now also calls `/embeddings` (`embed()`), sharing the same retries, error messages and one-log-row-per-call path as chat. Embedding logs record "1 vector of 1024 dimensions" instead of the numbers.
+- **Embeddings** (FR-53, §6.5):
+  - `EmbeddingService` uses Qwen3-Embedding-0.6B (`AI_EMBEDDING_MODEL`, `AI_EMBEDDING_DIMENSIONS`). Articles are embedded as title + body; search queries get Qwen3's "Instruct: … Query:" prefix, which that model expects. A vector of the wrong size is refused, never stored.
+  - `KnowledgeBaseService` queues `EmbedKbArticleJob` (on `ai`, tries 2, backoff 10/30 s) when a published article has no vector: on publish, and after an edit to the title or body, which first drops the old vector so it can't describe text that is gone. Tag or category edits keep it. Drafts are never embedded; archived articles keep their vector for when they come back.
+  - Storing the vector doesn't touch `updated_at`, so "last updated" still means a person edited it.
+  - `php artisan kb:embed` (`--fresh` for all) queues articles that existed before AI was on, such as the seeded ones.
+- **Hybrid search** (FR-52, `KnowledgeBaseRepository::search()`):
+  - Full-text matches (the Phase 4 GIN index) and pgvector cosine matches (HNSW index, via Laravel's `whereVectorDistanceLessThan` / `orderByVectorDistance`) are merged with reciprocal rank fusion; semantic matches win ties. Top 5, published only.
+  - Semantic matches below 0.35 cosine similarity (`AI_SEARCH_MIN_SIMILARITY`) are dropped, so an unrelated article is never returned just for being the nearest. Tuned with the real model on the seeded articles: true matches scored 0.43–0.81 ("money back" → "Requesting a refund" 0.43), unrelated ones 0.22–0.32. The first guess, 0.45, dropped real matches.
+  - `KnowledgeBaseSearch` embeds the query and falls back to keyword-only when AI is off or the embeddings call fails (T-18).
+  - The public help centre stays keyword-only: embedding a query means an AI call, and NFR-08 keeps AI calls out of web requests. The Phase 4 note's "money back" gap is closed for the AI's search, not the help centre.
+- **Reply agent** (FR-40–42, §6.3):
+  - `ReplyAgent` runs the bounded loop: at most 5 model calls and 6,000 tokens per draft (§6.4). The token budget is checked before each call, so a draft that finishes on the call that crosses it is still kept (that call is already paid for).
+  - Tools implement `AiTool` (`name()`, `schema()`, `handle()`). `handle()` also gets a `ReplyContext` (the ticket and draft of this run) — a small addition to the PRD's signature, so no tool ever takes the ticket from the model.
+  - `search_knowledge_base` → hybrid search, returning id, title, category and a plain-text excerpt.
+  - `get_ticket_history` takes **no** ticket id at all: it always reads the current ticket (§6.4). Public replies and status changes only, never internal notes; names and emails redacted like the ticket.
+  - `suggest_reply` ends the loop. Only articles the search returned in this run can be cited, so a made-up id never becomes a source (FR-42).
+  - Unknown tools, bad arguments and plain-text answers are sent back to the model as an error or a nudge rather than failing the draft; they still count as steps.
+  - Redaction moved from `TriageService` into `PromptRedactor`, shared by triage, the agent and the history tool.
+- **Draft review** (FR-43, FR-44):
+  - "Draft with AI" creates a pending draft (payload null = running) and queues `GenerateReplyDraftJob`. One draft per ticket at a time, only on tickets the agent can reply to (not closed).
+  - The panel above the reply box polls every 2 s while the draft runs. It shows the draft in an editable box, labelled "AI suggestion", with its sources linked to the help centre.
+  - **Approve & send** is the only code path from a draft to a comment. It posts a public, AI-assisted reply through `CommentService` (notifications and first-response time as usual). An unchanged body is `accepted`; a changed one is `edited`, and the payload keeps the AI's text plus a `sent` copy.
+  - **Discard** needs a reason, stored in `reject_reason` (FR-43). **Regenerate** discards with "Regenerated." and asks for a new draft.
+  - Each action adds an activity entry (`ai_draft_approved` / `_edited` / `_discarded`, the last with the reason).
+  - A failed draft stays visible (with "Try again") until someone replies on the ticket.
+- **Rate limit** (§6.4): the `ai-drafts` limiter allows 10 draft or regenerate requests per agent per minute, answered with a form error on the panel instead of a bare 429 page.
+- **Browser check**: ready draft edited and sent (posted with the AI-assisted badge, panel cleared), discard with reason (shown in the activity log), running → ready by polling. No live DeepInfra call (no key on this machine). The in-app browser blocks Vite's background prefetch of other pages' chunks (`ERR_BLOCKED_BY_CLIENT`); pages and actions are unaffected.
+- **Tests**: 215 tests. The new ones cover T-08 (search → suggest, sources, logs), T-09 (5-step stop), the token budget, T-10 (nothing posted before approval; approve, edit, discard, regenerate), T-17 (semantic match first with no shared words), T-18 (keyword fallback on a 503 and with AI off), T-19 (publish queues the job; the job stores a vector without touching `updated_at`), the history tool's ticket lock and note filter, the rate limit, and `kb:embed`.
+
 ## Open items
 
-- **Coverage**: 96.9% (169 tests) after Phase 4. It is measured in a php:8.4-cli container with PCOV and `pdo_pgsql`, on the compose network (`DB_HOST=db`), to match CI. Phase 3 wasn't measured locally because Docker Desktop wasn't running; CI's 70% gate passed on the "phase 3" commit. 99.2% (137 tests) after Phase 2, measured in a php:8.4-cli + PCOV container to match CI. The first Phase 1 CI run failed at 65.1%: the starter had dead code (SessionController, LoginRequest, ProfileUpdateRequest, Session model, unused SecurityController update/destroy), and it is now removed.
+- **Coverage**: 97.2% (215 tests) after Phase 6; 97.3% (188 tests) after Phase 5; 96.9% (169 tests) after Phase 4. It is measured in a php:8.4-cli container with PCOV and `pdo_pgsql`, on the compose network (`DB_HOST=db`), to match CI. Phase 3 wasn't measured locally because Docker Desktop wasn't running; CI's 70% gate passed on the "phase 3" commit. 99.2% (137 tests) after Phase 2, measured in a php:8.4-cli + PCOV container to match CI. The first Phase 1 CI run failed at 65.1%: the starter had dead code (SessionController, LoginRequest, ProfileUpdateRequest, Session model, unused SecurityController update/destroy), and it is now removed.
 - **PRD §12.4 checklist**: confirm the starter's licence with its author and that the instructor accepts an open-source base.

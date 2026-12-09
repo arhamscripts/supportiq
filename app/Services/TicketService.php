@@ -197,6 +197,14 @@ class TicketService
     }
 
     /**
+     * The summary an agent accepted from AI triage (FR-31).
+     */
+    public function setAiSummary(Ticket $ticket, ?string $summary): void
+    {
+        $this->tickets->update($ticket, ['ai_summary' => $summary]);
+    }
+
+    /**
      * Unassign every active ticket of a user, e.g. when they are deactivated,
      * so the tickets go back to the queue.
      *

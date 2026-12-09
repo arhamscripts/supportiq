@@ -38,6 +38,13 @@ class ActivityResource extends JsonResource
             'created' => 'created the ticket',
             'deleted' => 'deleted the ticket',
             'restored' => 'restored the ticket',
+            // FR-62: AI accept/reject.
+            'ai_triage_accepted' => 'accepted the AI triage',
+            'ai_triage_edited' => 'applied an edited AI triage',
+            'ai_triage_dismissed' => 'dismissed the AI triage',
+            'ai_draft_approved' => 'sent an AI-drafted reply',
+            'ai_draft_edited' => 'sent an edited AI-drafted reply',
+            'ai_draft_discarded' => isset($new['reason']) ? sprintf('discarded an AI draft (%s)', $new['reason']) : 'discarded an AI draft',
             'status_changed' => sprintf(
                 'changed the status from %s to %s',
                 $this->label(TicketStatus::class, $old['status'] ?? null),

@@ -44,7 +44,61 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * AI helpers (PRD §6.4: every AI test fakes the provider with Http::fake).
+ */
+function enableAi(): void
 {
-    // ..
+    config(['supportiq.ai.enabled' => true, 'services.deepinfra.key' => 'test-key']);
+}
+
+/** An OpenAI-style chat completion with a text answer. */
+function chatReply(string $content, int $prompt = 120, int $completion = 30): array
+{
+    return [
+        'choices' => [['message' => ['role' => 'assistant', 'content' => $content]]],
+        'usage' => ['prompt_tokens' => $prompt, 'completion_tokens' => $completion, 'total_tokens' => $prompt + $completion],
+    ];
+}
+
+/** A chat completion in which the model calls one tool. */
+function toolCallReply(string $name, array $arguments, int $totalTokens = 500, string $id = 'call_1'): array
+{
+    return [
+        'choices' => [['message' => [
+            'role' => 'assistant',
+            'content' => null,
+            'tool_calls' => [['id' => $id, 'type' => 'function', 'function' => ['name' => $name, 'arguments' => json_encode($arguments)]]],
+        ]]],
+        'usage' => ['prompt_tokens' => $totalTokens - 50, 'completion_tokens' => 50, 'total_tokens' => $totalTokens],
+    ];
+}
+
+/**
+ * A 1,024-number unit vector pointing mostly along one axis, so tests can say
+ * which texts are "about the same thing".
+ *
+ * @return list<float>
+ */
+function fakeVector(int $axis, int $nearAxis = -1): array
+{
+    $vector = array_fill(0, 1024, 0.0);
+    $vector[$axis] = 1.0;
+
+    if ($nearAxis >= 0) {
+        $vector[$nearAxis] = 0.3;
+    }
+
+    $length = sqrt(array_sum(array_map(fn (float $v) => $v * $v, $vector)));
+
+    return array_map(fn (float $v) => $v / $length, $vector);
+}
+
+/** An OpenAI-style embeddings response. */
+function embeddingReply(array ...$vectors): array
+{
+    return [
+        'data' => array_map(fn (array $v, int $i) => ['object' => 'embedding', 'index' => $i, 'embedding' => $v], $vectors, array_keys($vectors)),
+        'usage' => ['prompt_tokens' => 12, 'total_tokens' => 12],
+    ];
 }

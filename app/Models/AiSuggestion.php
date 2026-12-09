@@ -50,6 +50,22 @@ class AiSuggestion extends Model
     }
 
     /**
+     * Queued or being worked on: pending, with no answer yet.
+     */
+    public function isRunning(): bool
+    {
+        return $this->status === AiSuggestionStatus::Pending && $this->payload === null;
+    }
+
+    /**
+     * Has an answer that no one has accepted, edited or dismissed yet.
+     */
+    public function isReviewable(): bool
+    {
+        return $this->status === AiSuggestionStatus::Pending && $this->payload !== null;
+    }
+
+    /**
      * @return BelongsTo<Ticket, $this>
      */
     public function ticket(): BelongsTo

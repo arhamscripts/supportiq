@@ -5,8 +5,10 @@ use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Agent\DashboardController as AgentDashboardController;
+use App\Http\Controllers\Agent\ReplyDraftController;
 use App\Http\Controllers\Agent\TicketCommentController as AgentTicketCommentController;
 use App\Http\Controllers\Agent\TicketController as AgentTicketController;
+use App\Http\Controllers\Agent\TriageController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\Customer\TicketCommentController;
 use App\Http\Controllers\Customer\TicketController;
@@ -80,6 +82,20 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
             Route::patch('/{ticket}', 'update')->name('update');
             Route::delete('/{ticket}', 'destroy')->name('destroy');
             Route::post('/{ticket}/comments', [AgentTicketCommentController::class, 'store'])->name('comments.store');
+            Route::post('/{ticket}/triage', [TriageController::class, 'retry'])->name('triage.retry');
+            // AI reply drafts (FR-40), at most 10 a minute per agent (§6.4)
+            Route::post('/{ticket}/drafts', [ReplyDraftController::class, 'store'])->middleware('throttle:ai-drafts')->name('drafts.store');
+        });
+
+        // AI triage review (FR-31)
+        Route::post('/agent/triage/{suggestion}/accept', [TriageController::class, 'accept'])->name('agent.triage.accept');
+        Route::post('/agent/triage/{suggestion}/dismiss', [TriageController::class, 'dismiss'])->name('agent.triage.dismiss');
+
+        // AI reply draft review (FR-43, FR-44)
+        Route::prefix('agent/drafts/{suggestion}')->name('agent.drafts.')->controller(ReplyDraftController::class)->group(function () {
+            Route::post('/approve', 'approve')->name('approve');
+            Route::post('/discard', 'discard')->name('discard');
+            Route::post('/regenerate', 'regenerate')->middleware('throttle:ai-drafts')->name('regenerate');
         });
 
         // Knowledge base (FR-50). Publish, archive and delete: admins (§11).

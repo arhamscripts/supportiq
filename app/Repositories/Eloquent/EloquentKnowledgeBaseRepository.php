@@ -98,6 +98,85 @@ class EloquentKnowledgeBaseRepository implements KnowledgeBaseRepositoryInterfac
             ->exists();
     }
 
+    public function search(string $query, ?array $embedding, int $limit = 5): Collection
+    {
+        $query = trim($query);
+        $candidates = (int) config('supportiq.ai.search.candidates');
+
+        $keyword = $query === '' ? [] : KbArticle::query()
+            ->published()
+            ->select('id')
+            ->search($query)
+            ->orderByRelevance($query)
+            ->limit($candidates)
+            ->pluck('id')
+            ->all();
+
+        $semantic = $embedding === null ? [] : KbArticle::query()
+            ->published()
+            ->select('id')
+            ->whereNotNull('embedding')
+            // Cosine distance (<=>) is 1 - similarity; uses the HNSW index.
+            ->whereVectorDistanceLessThan('embedding', $embedding, 1 - (float) config('supportiq.ai.search.min_similarity'))
+            ->orderByVectorDistance('embedding', $embedding)
+            ->limit($candidates)
+            ->pluck('id')
+            ->all();
+
+        // Reciprocal rank fusion: an article high on either list ranks high,
+        // and one on both lists ranks higher still. Semantic matches are
+        // added first, so they win ties.
+        $scores = [];
+        foreach ([$semantic, $keyword] as $ranked) {
+            foreach (array_values($ranked) as $rank => $id) {
+                $scores[$id] = ($scores[$id] ?? 0) + 1 / (60 + $rank + 1);
+            }
+        }
+        arsort($scores);
+        $ids = array_slice(array_keys($scores), 0, $limit);
+
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        $order = array_flip($ids);
+
+        return KbArticle::query()
+            ->select([...self::LIST_COLUMNS, 'body'])
+            ->with('category:id,name')
+            ->whereKey($ids)
+            ->get()
+            ->sortBy(fn (KbArticle $article) => $order[$article->id])
+            ->values();
+    }
+
+    public function storeEmbedding(KbArticle $article, array $vector): void
+    {
+        $attributes = ['embedding' => json_encode($vector, JSON_THROW_ON_ERROR), 'embedded_at' => now()];
+
+        // A base query, so updated_at keeps showing the last real edit.
+        KbArticle::query()->whereKey($article->id)->toBase()->update($attributes);
+        $article->forceFill($attributes)->syncOriginalAttributes(array_keys($attributes));
+    }
+
+    public function clearEmbedding(KbArticle $article): void
+    {
+        $attributes = ['embedding' => null, 'embedded_at' => null];
+
+        KbArticle::query()->whereKey($article->id)->toBase()->update($attributes);
+        $article->forceFill($attributes)->syncOriginalAttributes(array_keys($attributes));
+    }
+
+    public function publishedForEmbedding(bool $all = false): Collection
+    {
+        return KbArticle::query()
+            ->published()
+            ->select(self::LIST_COLUMNS)
+            ->when(! $all, fn (Builder $q) => $q->whereNull('embedding'))
+            ->orderBy('id')
+            ->get();
+    }
+
     public function create(array $attributes): KbArticle
     {
         return KbArticle::create($attributes);

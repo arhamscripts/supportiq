@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Enums\KbArticleStatus;
+use App\Jobs\EmbedKbArticleJob;
 use App\Models\Category;
 use App\Models\KbArticle;
 use App\Models\User;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
 use App\Repositories\Contracts\KnowledgeBaseRepositoryInterface;
+use App\Services\Ai\AiSettings;
 use App\Support\KbArticleFilters;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -22,6 +24,7 @@ class KnowledgeBaseService
     public function __construct(
         private KnowledgeBaseRepositoryInterface $articles,
         private CategoryRepositoryInterface $categories,
+        private AiSettings $ai,
     ) {}
 
     /**
@@ -103,6 +106,8 @@ class KnowledgeBaseService
             $this->publish($article);
         }
 
+        $this->queueEmbedding($article);
+
         return $article;
     }
 
@@ -126,9 +131,17 @@ class KnowledgeBaseService
 
         $this->articles->update($article, $attributes);
 
+        // The old vector describes text that is gone; until the new one is
+        // stored, the AI finds the article by keyword only.
+        if ($article->wasChanged(['title', 'body']) && $article->embedded_at !== null) {
+            $this->articles->clearEmbedding($article);
+        }
+
         if ($publish) {
             $this->publish($article);
         }
+
+        $this->queueEmbedding($article);
 
         return $article;
     }
@@ -145,7 +158,8 @@ class KnowledgeBaseService
     }
 
     /**
-     * Hides the article from the help centre (and, from Phase 6, the AI).
+     * Hides the article from the help centre and the AI's search. The vector
+     * is kept for when it is published again.
      */
     public function archive(KbArticle $article): void
     {
@@ -155,6 +169,17 @@ class KnowledgeBaseService
     public function delete(KbArticle $article): void
     {
         $this->articles->delete($article);
+    }
+
+    /**
+     * FR-53: a published article without a vector gets one. Saving a draft
+     * or an unchanged article queues nothing.
+     */
+    private function queueEmbedding(KbArticle $article): void
+    {
+        if ($article->status === KbArticleStatus::Published && $article->embedded_at === null && $this->ai->enabled()) {
+            EmbedKbArticleJob::dispatch($article)->onQueue($this->ai->queue())->afterCommit();
+        }
     }
 
     /**

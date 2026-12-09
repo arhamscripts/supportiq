@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\AiSuggestionStatus;
 use App\Models\AiSuggestion;
 use App\Models\Ticket;
 use App\Models\User;
@@ -28,10 +27,11 @@ class AiSuggestionPolicy
     }
 
     /**
-     * Accept, edit, approve-and-send or reject. Only pending suggestions.
+     * Accept, edit, approve-and-send or reject: only a finished suggestion
+     * that no one has reviewed yet.
      */
     public function review(User $user, AiSuggestion $suggestion): bool
     {
-        return $user->isStaff() && $suggestion->status === AiSuggestionStatus::Pending;
+        return $user->isStaff() && $suggestion->isReviewable();
     }
 }
