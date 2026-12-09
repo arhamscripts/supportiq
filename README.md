@@ -73,8 +73,19 @@ AI runs only when both are set. Then:
 php artisan kb:embed
 ```
 
-Every call to the model is recorded in `ai_usage_logs`. The tests never call DeepInfra: they fake
-the HTTP responses.
+Every call to the model is recorded in `ai_usage_logs`; admins read them under **AI usage log**.
+The tests never call DeepInfra: they fake the HTTP responses.
+
+If every AI call fails with `cURL error 60: unable to get local issuer certificate`, your PHP has no
+list of trusted certificates (common with a hand-installed PHP on Windows). Point `curl.cainfo` and
+`openssl.cafile` in `php.ini` at a CA bundle, such as the `ca-bundle.crt` that ships with Git for
+Windows, then restart the queue worker. Don't turn certificate checks off.
+
+### Admin pages
+
+Admins get **Analytics** (tickets by status, category and day, first-response time, AI acceptance
+rates, CSV export), the **AI usage log** (every AI call with tokens, latency, prompt and response)
+and the **Activity log** (every ticket change by anyone). All three are admin only.
 
 ### Development accounts
 

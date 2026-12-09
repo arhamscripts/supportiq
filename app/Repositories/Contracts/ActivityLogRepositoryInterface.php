@@ -4,6 +4,8 @@ namespace App\Repositories\Contracts;
 
 use App\Models\ActivityLog;
 use App\Models\Ticket;
+use App\Support\ActivityLogFilters;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 interface ActivityLogRepositoryInterface
@@ -19,4 +21,12 @@ interface ActivityLogRepositoryInterface
      * @return Collection<int, ActivityLog>
      */
     public function forTicket(Ticket $ticket): Collection;
+
+    /**
+     * Every ticket's changes, newest first, with the actor and the ticket
+     * (deleted tickets included).
+     *
+     * @return LengthAwarePaginator<int, ActivityLog>
+     */
+    public function paginate(ActivityLogFilters $filters, int $perPage = 25): LengthAwarePaginator;
 }

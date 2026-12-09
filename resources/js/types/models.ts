@@ -116,7 +116,37 @@ export interface Activity {
     description: string;
     /** Null for system actions (queued jobs, the AI). */
     actor: { id: number; name: string } | null;
+    /** Only on the global activity log. */
+    ticket?: LogTicket | null;
     created_at: string;
+}
+
+/** A ticket as the admin logs link to it; deleted ones get no link. */
+export interface LogTicket {
+    id: number;
+    reference: string;
+    subject: string;
+    deleted: boolean;
+}
+
+/** One AI call (FR-45); prompt and response only on the selected row. */
+export interface AiUsageLogEntry {
+    id: number;
+    operation: string;
+    operation_label: string;
+    model: string;
+    status: 'success' | 'error';
+    total_tokens: number;
+    latency_ms: number;
+    error: string | null;
+    user: { id: number; name: string } | null;
+    ticket: LogTicket | null;
+    suggestion_id: number | null;
+    created_at: string;
+    prompt?: string;
+    response?: string | null;
+    prompt_tokens?: number;
+    completion_tokens?: number;
 }
 
 export interface AppNotification {
@@ -213,4 +243,53 @@ export interface ReplyDraft {
     requester?: { id: number; name: string } | null;
     can_review: boolean;
     created_at: string;
+}
+
+/** Admin analytics (FR-70–74); see AnalyticsService::dashboard(). */
+export interface AnalyticsFilters {
+    range: string;
+    from: string;
+    to: string;
+}
+
+export interface SuggestionOutcomes {
+    accepted: number;
+    edited: number;
+    rejected: number;
+    waiting: number;
+    running: number;
+    failed: number;
+}
+
+export interface AcceptanceStats {
+    outcomes: SuggestionOutcomes;
+    generated: number;
+    approved: number;
+    rate: number | null;
+}
+
+export interface AnalyticsStats {
+    tickets: {
+        created: number;
+        resolved: number;
+        by_status: { value: TicketStatusValue; label: string; count: number }[];
+        by_category: { name: string; count: number }[];
+        per_day: { date: string; created: number; resolved: number }[];
+    };
+    first_response: {
+        answered: number;
+        unanswered: number;
+        average_seconds: number | null;
+        median_seconds: number | null;
+    };
+    drafts: AcceptanceStats;
+    triage: AcceptanceStats & {
+        category_kept: { reviewed: number; kept: number; rate: number | null };
+        timing: {
+            triaged: number;
+            on_time: number;
+            target_seconds: number;
+            rate: number | null;
+        };
+    };
 }

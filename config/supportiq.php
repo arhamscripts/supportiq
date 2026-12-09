@@ -35,6 +35,12 @@ return [
         ],
     ],
 
+    'analytics' => [
+        // PRD M1: AI triage should be ready within 30 s of a ticket being
+        // created; the dashboard shows the share that made it.
+        'triage_target_seconds' => 30,
+    ],
+
     'ai' => [
         // NFR-11: with AI off (or no API key), tickets work exactly as before
         // and no AI job is queued.

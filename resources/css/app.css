@@ -303,3 +303,35 @@
         @apply my-8;
     }
 }
+
+/*
+  Chart palette (analytics). Categorical slots in a fixed order, checked
+  with the dataviz palette validator against this app's card surfaces:
+  white in light mode, #0a0a0a in dark. Dark mode has its own steps, not a
+  flipped copy. Slots 2–5 are under 3:1 on white, so every chart also has
+  a table view and prints its values. Text never uses these colours.
+*/
+:root {
+    --viz-1: #257de0;
+    --viz-2: #f47230;
+    --viz-3: #00b894;
+    --viz-4: #f2a600;
+    --viz-5: #ee7fac;
+    --viz-grid: #e7e7e7;
+    --viz-axis: #c2c2c2;
+    /* Ink for a label set inside a fill: white, near-black on yellow. */
+    --viz-on-fill: #ffffff;
+    --viz-on-fill-4: #0b0b0b;
+}
+
+.dark {
+    --viz-1: #338ced;
+    --viz-2: #e76624;
+    --viz-3: #00a888;
+    --viz-4: #d28e05;
+    --viz-5: #e24d8b;
+    --viz-grid: #303030;
+    --viz-axis: #474747;
+    --viz-on-fill: #ffffff;
+    --viz-on-fill-4: #ffffff;
+}

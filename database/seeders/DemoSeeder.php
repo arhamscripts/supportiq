@@ -80,18 +80,31 @@ class DemoSeeder extends Seeder
         // Triage suggestion in a mixed state, with its usage log.
         $triageStatus = fake()->randomElement([
             AiSuggestionStatus::Accepted, AiSuggestionStatus::Accepted, AiSuggestionStatus::Accepted,
-            AiSuggestionStatus::Edited, AiSuggestionStatus::Pending, AiSuggestionStatus::Failed,
+            AiSuggestionStatus::Edited, AiSuggestionStatus::Edited, AiSuggestionStatus::Rejected,
+            AiSuggestionStatus::Pending, AiSuggestionStatus::Failed,
         ]);
-        $reviewed = in_array($triageStatus, [AiSuggestionStatus::Accepted, AiSuggestionStatus::Edited], true);
+        $applied = in_array($triageStatus, [AiSuggestionStatus::Accepted, AiSuggestionStatus::Edited], true);
+        $reviewed = $applied || $triageStatus === AiSuggestionStatus::Rejected;
         $answer = [
             'category' => $category->slug,
             'priority' => $ticket->priority->value,
             'summary' => $text['summary'],
         ];
 
+        // Sometimes the AI picks the wrong category: a dismissed triage, or an
+        // edited one where the agent corrected it (analytics M2 counts these).
+        $wrongCategory = $triageStatus === AiSuggestionStatus::Rejected
+            || ($triageStatus === AiSuggestionStatus::Edited && fake()->boolean(40));
+
+        if ($wrongCategory) {
+            $answer['category'] = Category::whereKeyNot($category->id)->inRandomOrder()->value('slug');
+        }
+
         if ($triageStatus === AiSuggestionStatus::Edited) {
-            // The AI guessed a different priority and the agent corrected it.
-            $answer['priority'] = collect(TicketPriority::cases())->reject($ticket->priority)->random()->value;
+            if (! $wrongCategory) {
+                // The AI guessed a different priority and the agent corrected it.
+                $answer['priority'] = collect(TicketPriority::cases())->reject($ticket->priority)->random()->value;
+            }
             $answer['applied'] = ['category_id' => $category->id, 'priority' => $ticket->priority->value, 'summary' => $text['summary']];
         }
 
@@ -108,7 +121,7 @@ class DemoSeeder extends Seeder
         ]);
         $this->logUsage($triage, 'triage', $this->triagePrompt($ticket), json_encode(array_diff_key($answer, ['applied' => 1])), $triageStatus === AiSuggestionStatus::Failed);
 
-        if ($reviewed) {
+        if ($applied) {
             $ticket->forceFill(['ai_summary' => $text['summary'], 'updated_at' => $triage->reviewed_at])->saveQuietly();
         }
 

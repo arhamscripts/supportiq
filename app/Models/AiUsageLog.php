@@ -21,6 +21,14 @@ class AiUsageLog extends Model
 
     public const UPDATED_AT = null;
 
+    /** Operation => label, for the AI usage log filter (FR-45). */
+    public const OPERATIONS = [
+        'triage' => 'Triage',
+        'reply_agent' => 'Reply agent',
+        'kb_search' => 'KB search',
+        'embedding' => 'Article embedding',
+    ];
+
     protected $fillable = [
         'user_id',
         'ticket_id',

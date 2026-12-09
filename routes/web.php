@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\SecurityController;
+use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AiUsageLogController;
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Agent\DashboardController as AgentDashboardController;
@@ -30,17 +33,14 @@ Route::get('/', function () {
 });
 
 /*
-| Route skeleton for every page in PRD §10, each behind its role middleware.
-| `Route::inertia(..., 'Placeholder', ...)` entries are replaced by real
-| controllers in the phase named in their props (see docs/ROADMAP.md).
+| Every page in PRD §10, each behind its role middleware.
 */
-$placeholder = fn (string $title, int $phase) => ['title' => $title, 'phase' => $phase];
 
 // Help centre (FR-51): public, so guests can read published articles.
 Route::get('/help', [HelpCentreController::class, 'index'])->name('help.index');
 Route::get('/help/{slug}', [HelpCentreController::class, 'show'])->name('help.show');
 
-Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
+Route::middleware(['auth', 'verified'])->group(function () {
     // Sends agents and admins to their own home page.
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -112,8 +112,12 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
     });
 
     // Admin
-    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () use ($placeholder) {
-        Route::inertia('/analytics', 'Placeholder', $placeholder('Analytics', 7))->name('analytics');
+    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+        // Analytics (FR-70–74), AI usage log (FR-45), activity log (FR-62)
+        Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics');
+        Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
+        Route::get('/ai-logs', [AiUsageLogController::class, 'index'])->name('ai-logs.index');
+        Route::get('/activity', [ActivityLogController::class, 'index'])->name('activity.index');
 
         // User management (FR-04)
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
@@ -126,9 +130,6 @@ Route::middleware(['auth', 'verified'])->group(function () use ($placeholder) {
         Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
         Route::patch('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
-
-        Route::inertia('/ai-logs', 'Placeholder', $placeholder('AI usage log', 7))->name('ai-logs.index');
-        Route::inertia('/activity', 'Placeholder', $placeholder('Activity log', 7))->name('activity.index');
     });
 });
 

@@ -25,6 +25,13 @@ class ActivityResource extends JsonResource
             'action' => $this->action,
             'description' => $this->describe(),
             'actor' => $this->user ? ['id' => $this->user->id, 'name' => $this->user->name] : null,
+            // On the global activity log (FR-62); the ticket page doesn't load it.
+            'ticket' => $this->whenLoaded('ticket', fn () => $this->ticket ? [
+                'id' => $this->ticket->id,
+                'reference' => $this->ticket->reference,
+                'subject' => $this->ticket->subject,
+                'deleted' => $this->ticket->trashed(),
+            ] : null),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }
